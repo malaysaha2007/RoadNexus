@@ -1,0 +1,162 @@
+
+import { View, Text, StyleSheet } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { COLORS } from "../../constants/colors";
+import {
+  VEHICLE_DATA,
+  VEHICLE_METRICS,
+} from "../../constants/homeData";
+
+export default function VehicleCard() {
+  return (
+    <View style={styles.card}>
+      <View style={styles.header}>
+        <View>
+          <Text style={styles.name}>{VEHICLE_DATA.name}</Text>
+          <Text style={styles.registration}>
+            {VEHICLE_DATA.registrationNumber}
+          </Text>
+        </View>
+
+        <View style={styles.status}>
+          <View style={styles.statusDot} />
+          <Text style={styles.statusText}>
+            {VEHICLE_DATA.status}
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.car}>
+        <View style={styles.carCircle}>
+          <Ionicons
+            name="car-sport"
+            size={76}
+            color={COLORS.primary}
+          />
+        </View>
+        <Text style={styles.carCaption}>
+          VEHICLE OVERVIEW
+        </Text>
+      </View>
+
+      <View style={styles.metrics}>
+        {VEHICLE_METRICS.map((metric, index) => (
+          <View key={metric.label} style={styles.metric}>
+            <Ionicons
+              name={metric.icon}
+              size={19}
+              color={COLORS.cyan}
+            />
+
+            <Text style={styles.value}>
+              {metric.value}
+              <Text style={styles.unit}> {metric.unit}</Text>
+            </Text>
+
+            <Text style={styles.label}>{metric.label}</Text>
+          </View>
+        ))}
+      </View>
+
+      <Text style={styles.note}>
+        Sample data · Vehicle integration pending
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 22,
+    padding: 17,
+    marginBottom: 26,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  name: {
+    color: COLORS.white,
+    fontSize: 17,
+    fontWeight: "800",
+  },
+  registration: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    marginTop: 5,
+    letterSpacing: 1,
+  },
+  status: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "#203047",
+    paddingHorizontal: 9,
+    paddingVertical: 7,
+    borderRadius: 10,
+  },
+  statusDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 5,
+    backgroundColor: COLORS.orange,
+  },
+  statusText: {
+    color: COLORS.orange,
+    fontSize: 9,
+    fontWeight: "700",
+  },
+  car: {
+    alignItems: "center",
+    paddingVertical: 21,
+  },
+  carCircle: {
+    height: 110,
+    width: 110,
+    borderRadius: 55,
+    backgroundColor: "#142B4A",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  carCaption: {
+    color: COLORS.textSecondary,
+    fontSize: 9,
+    letterSpacing: 2,
+    marginTop: 12,
+  },
+  metrics: {
+    flexDirection: "row",
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+    paddingTop: 17,
+  },
+  metric: {
+    flex: 1,
+    alignItems: "center",
+    gap: 6,
+  },
+  value: {
+    color: COLORS.white,
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  unit: {
+    color: COLORS.textSecondary,
+    fontSize: 9,
+    fontWeight: "500",
+  },
+  label: {
+    color: COLORS.textSecondary,
+    fontSize: 10,
+  },
+  note: {
+    textAlign: "center",
+    color: COLORS.textSecondary,
+    fontSize: 9,
+    marginTop: 17,
+  },
+});
