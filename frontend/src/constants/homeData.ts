@@ -1,10 +1,10 @@
+import type { VehicleMetric, QuickAction } from "../types/home";
 
-import { VehicleMetric, QuickAction } from "../types/home";
-
+// Static sample profile only. Replace with backend/device data when integration is ready.
 export const VEHICLE_DATA = {
   name: "My Vehicle",
   registrationNumber: "MP 20 XX 1234",
-  status: "Demo Preview",
+  status: "DEMO MODE",
 };
 
 export const VEHICLE_METRICS: VehicleMetric[] = [
