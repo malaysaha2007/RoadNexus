@@ -1,69 +1,48 @@
-import { Tabs } from "expo-router";
-import { Ionicons } from "@expo/vector-icons";
+import { InboxProvider } from "@/services/inbox";
+import { Stack } from "expo-router";
+import { ActivityIndicator, Button, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { COLORS } from "../constants/colors";
+import AccountGate from "../components/auth/AccountGate";
+import { LockOverlay } from "../components/auth/AppLock";
+import { useAccount, useSessionStartup, recordInteraction } from "../services/api";
 
 export default function RootLayout() {
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: "#2563EB",
-        tabBarInactiveTintColor: "#64748B",
-        tabBarStyle: {
-          height: 65,
-          paddingBottom: 8,
-          paddingTop: 6,
-        },
-      }}
-    >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: "Home",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={color} />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="report"
-        options={{
-          title: "Report",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="warning-outline" size={size} color={color} />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="help"
-        options={{
-          title: "Help",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="help-circle-outline" size={size} color={color} />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="dashboard"
-        options={{
-          title: "Dashboard",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="stats-chart-outline" size={size} color={color} />
-          ),
-        }}
-      />
-
-      <Tabs.Screen
-        name="settings"
-        options={{
-          title: "Settings",
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" size={size} color={color} />
-          ),
-        }}
-      />
-    </Tabs>
+    <>
+      <AppContent />
+      <LockOverlay />
+    </>
   );
 }
+
+function AppContent() {
+  const account = useAccount();
+  const { status, retry } = useSessionStartup();
+  if (status !== "ready") {
+    return (
+      <View style={{ flex: 1, justifyContent: "center", alignItems: "center", gap: 16, backgroundColor: COLORS.background }}>
+        {status === "loading" ? <ActivityIndicator color={COLORS.cyan} /> : (
+          <>
+            <Text style={{ color: COLORS.white }}>Could not check your saved session.</Text>
+            <Button title="Retry" onPress={retry} />
+          </>
+        )}
+      </View>
+    );
+  }
+  return (
+    <SafeAreaView edges={["top"]} onTouchStart={recordInteraction} style={{ flex: 1, backgroundColor: account ? COLORS.background : "#060e1e" }}>
+      {account ? (
+        <InboxProvider key={account}>
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: COLORS.background } }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="profile" options={{ title: "My profile" }} />
+            <Stack.Screen name="notifications" />
+          </Stack>
+        </InboxProvider>
+      ) : <AccountGate />}
+    </SafeAreaView>
+  );
+}
+

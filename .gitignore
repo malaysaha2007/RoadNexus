@@ -41,3 +41,36 @@ example
 # generated native folders
 /ios
 /android
+
+__pycache__/
+database/*.sqlite3*
+*.log
+backend/.gmail*
+
+backend/.pg*.bin
+
+backend/models/*.onnx
+
+
+# Python
+venv/
+*.pyc
+.pytest_cache/
+
+# Node.js and Expo
+build/
+
+# Environment and credentials
+.env
+.env.*
+!.env.example
+
+# Database backups
+*.dump
+*.backup
+
+
+# IDE
+.vscode/
+.idea/
+.venv/

@@ -1,9 +1,13 @@
 
-import { View, Text, Pressable, StyleSheet } from "react-native";
+import { Image, View, Text, Pressable, StyleSheet } from "react-native";
+import { useInbox } from "@/services/inbox";
+import { router } from "expo-router";
+import type { StoredProfile } from "../../types/profile";
 import { Ionicons } from "@expo/vector-icons";
 import { COLORS } from "../../constants/colors";
 
-export default function HomeHeader() {
+export default function HomeHeader({ profile }: { profile?: StoredProfile | null }) {
+  const {unread} = useInbox();
   return (
     <View style={styles.container}>
       <View style={styles.left}>
@@ -16,22 +20,30 @@ export default function HomeHeader() {
         </View>
 
         <Text style={styles.brand}>RoadNexus</Text>
+        <Pressable accessibilityLabel={"Notifications, "+unread+" unread"} accessibilityRole="button"
+          onPress={()=>router.push("/notifications")} style={[styles.notification,{marginLeft:"auto"}]}>
+          <Ionicons name="notifications-outline" size={24} color={COLORS.white}/>
+          {unread>0 && <View style={{position:"absolute",right:-5,top:-5,borderRadius:11,backgroundColor:"#da3859",
+            minWidth:21,height:21,paddingHorizontal:4,alignItems:"center",justifyContent:"center"}}>
+            <Text style={{fontWeight:"800",fontSize:11,color:"white"}}>{unread>99?"99+":unread}</Text>
+          </View>}
+        </Pressable>
       </View>
 
       <View style={styles.bottom}>
-        <View>
-          <Text style={styles.greeting}>Welcome back</Text>
+        <View style={{flex:1}}>
+          <Text numberOfLines={1} style={styles.greeting}>{profile?.name ? "Hi, " + profile.name : "Welcome back"}</Text>
           <Text style={styles.subtitle}>
             Your journey, connected and protected.
           </Text>
         </View>
 
-        <Pressable style={styles.notification}>
-          <Ionicons
-            name="notifications-outline"
+        <Pressable accessibilityRole="button" accessibilityLabel="View profile" onPress={()=>router.push("/profile")} style={styles.notification}>
+          {profile?.photo ? <Image style={styles.notification} source={{uri:"data:image/jpeg;base64,"+profile.photo}}/> : <Ionicons
+            name="person-outline"
             size={23}
             color={COLORS.white}
-          />
+          />}
         </Pressable>
       </View>
     </View>

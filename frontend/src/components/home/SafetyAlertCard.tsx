@@ -1,28 +1,36 @@
-
-import { View, Text, StyleSheet } from "react-native";
+import { Pressable, View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS } from "../../constants/colors";
+import { router } from "expo-router";
+import { COLORS } from "@/constants/colors";
+import { useInbox } from "@/services/inbox";
 
 export default function SafetyAlertCard() {
+  const { nearby, offline, checked, enabled, accuracy, refresh } = useInbox();
+  const first = nearby[0];
+  const tint = first || offline ? "#ffbf65" : "#77dbf4";
+  const title = offline ? "Alerts unavailable · Tap to retry" : !checked ? "Checking nearby reports…"
+    : !enabled ? "Road hazard alerts are off" : first ? first.title+" · ~"+first.metres+" m"
+    : "No active reports within 500 m";
   return (
-    <View style={styles.card}>
-      <View style={styles.icon}>
-        <Ionicons
-          name="shield-checkmark-outline"
-          size={25}
-          color={COLORS.green}
-        />
+    <Pressable accessibilityRole="button" style={styles.card} onPress={()=>{
+      if (offline) refresh();
+      else if (!enabled) router.push("/settings");
+      else router.push("/notifications");
+    }}>
+      <View style={[styles.icon,{backgroundColor:first?"#372c20":"#143450"}]}>
+        <Ionicons name={first?"warning-outline":"locate-outline"} size={25} color={tint}/>
       </View>
-
       <View style={styles.content}>
-        <Text style={styles.title}>No active alerts</Text>
+        <Text style={styles.title}>{title}</Text>
         <Text style={styles.description}>
-          You're all clear. Detected road hazards will appear here.
+          {offline ? "Check your connection." : !enabled ? "Enable alerts in Settings." :
+            (first ? first.status+" · "+nearby.length+" nearby" : "Checking every 12 seconds") +
+            (accuracy!=null ? " · Location ±"+Math.round(accuracy)+" m" : "")}
         </Text>
+        {accuracy!=null && accuracy>500 && <Text style={{color:"#ffc56a",fontSize:12}}>Location estimate is wider than the alert radius.</Text>}
       </View>
-
-      <View style={styles.indicator} />
-    </View>
+      <Ionicons name="chevron-forward" color={tint} size={18}/>
+    </Pressable>
   );
 }
 

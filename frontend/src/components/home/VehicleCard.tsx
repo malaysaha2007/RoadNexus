@@ -1,3 +1,4 @@
+import type { StoredProfile } from "../../types/profile";
 
 import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -7,21 +8,22 @@ import {
   VEHICLE_METRICS,
 } from "../../constants/homeData";
 
-export default function VehicleCard() {
+export default function VehicleCard({ data, error }: { data?: StoredProfile | null; error: boolean }) {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <View>
-          <Text style={styles.name}>{VEHICLE_DATA.name}</Text>
+        <View style={{flex:1}}>
+          <Text numberOfLines={2} style={styles.name}>{data?.vehicleName || VEHICLE_DATA.name}</Text>
+          {!!data?.vehicleType && <Text style={styles.registration}>{data.vehicleType} / {data.vehicleColor}</Text>}
           <Text style={styles.registration}>
-            {VEHICLE_DATA.registrationNumber}
+            {error ? "Offline" : data?.vehicleNumber ?? "Set up in Settings"}
           </Text>
         </View>
 
         <View style={styles.status}>
           <View style={styles.statusDot} />
           <Text style={styles.statusText}>
-            {VEHICLE_DATA.status}
+            {"No telemetry"}
           </Text>
         </View>
       </View>
@@ -59,7 +61,7 @@ export default function VehicleCard() {
       </View>
 
       <Text style={styles.note}>
-        Sample data · Vehicle integration pending
+        Vehicle integration pending
       </Text>
     </View>
   );
