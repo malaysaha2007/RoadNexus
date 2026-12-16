@@ -1,38 +1,43 @@
-
-import { View, Text, StyleSheet } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
 import { COLORS } from "../../constants/colors";
 
 export default function NetworkCard() {
   return (
     <View style={styles.card}>
       <View style={styles.header}>
-        <View style={styles.icon}>
-          <Ionicons
-            name="git-network-outline"
-            size={25}
-            color={COLORS.cyan}
-          />
+        <View style={styles.iconWrap}>
+          <Ionicons name="git-network-outline" size={25} color={COLORS.cyan} />
         </View>
-
         <View style={styles.info}>
-          <Text style={styles.title}>RoadNexus Network</Text>
-          <Text style={styles.subtitle}>
-            Cooperative vehicle communication
-          </Text>
+          <Text style={styles.title}>RoadNexus V2V Network</Text>
+          <Text style={styles.subtitle}>Cooperative vehicle communication</Text>
+        </View>
+        <View style={styles.offlineBadge}>
+          <View style={styles.offlineDot} />
+          <Text style={styles.offlineText}>OFFLINE</Text>
         </View>
       </View>
 
       <View style={styles.divider} />
 
       <View style={styles.statusRow}>
-        <Text style={styles.statusLabel}>Network availability</Text>
+        <Text style={styles.statusLabel}>Network service</Text>
         <Text style={styles.statusValue}>Not connected</Text>
       </View>
-
       <Text style={styles.note}>
-        V2V integration will be enabled in a future update.
+        Vehicle-to-vehicle sharing is inactive until the communication backend and vehicle nodes are configured.
       </Text>
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push("/dashboard")}
+        style={({ pressed }) => [styles.detailsButton, pressed && styles.pressed]}
+      >
+        <Text style={styles.detailsText}>View system status</Text>
+        <Ionicons name="arrow-forward" size={14} color={COLORS.cyan} />
+      </Pressable>
     </View>
   );
 }
@@ -44,13 +49,14 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     borderRadius: 19,
     padding: 16,
+    marginBottom: 26,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 11,
   },
-  icon: {
+  iconWrap: {
     height: 46,
     width: 46,
     borderRadius: 14,
@@ -63,18 +69,38 @@ const styles = StyleSheet.create({
   },
   title: {
     color: COLORS.white,
-    fontSize: 14,
-    fontWeight: "700",
+    fontSize: 13,
+    fontWeight: "800",
   },
   subtitle: {
     color: COLORS.textSecondary,
-    fontSize: 10,
+    fontSize: 9,
     marginTop: 5,
+  },
+  offlineBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    backgroundColor: "#382F20",
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  offlineDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: COLORS.orange,
+  },
+  offlineText: {
+    color: COLORS.orange,
+    fontSize: 8,
+    fontWeight: "800",
   },
   divider: {
     height: 1,
     backgroundColor: COLORS.border,
-    marginVertical: 16,
+    marginVertical: 15,
   },
   statusRow: {
     flexDirection: "row",
@@ -83,16 +109,33 @@ const styles = StyleSheet.create({
   },
   statusLabel: {
     color: COLORS.textSecondary,
-    fontSize: 11,
+    fontSize: 10,
   },
   statusValue: {
     color: COLORS.orange,
-    fontSize: 11,
-    fontWeight: "700",
+    fontSize: 10,
+    fontWeight: "800",
   },
   note: {
     color: COLORS.textSecondary,
     fontSize: 10,
+    lineHeight: 16,
+    marginTop: 10,
+  },
+  detailsButton: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
     marginTop: 12,
+    paddingVertical: 3,
+  },
+  detailsText: {
+    color: COLORS.cyan,
+    fontSize: 10,
+    fontWeight: "800",
+  },
+  pressed: {
+    opacity: 0.7,
   },
 });

@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { COLORS } from "../../constants/colors";
-import { QuickAction } from "../../types/home";
+import type { QuickAction } from "../../types/home";
 
 interface Props {
   action: QuickAction;
@@ -11,6 +11,8 @@ interface Props {
 export default function QuickActionCard({ action }: Props) {
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${action.title}. ${action.description}`}
       style={({ pressed }) => [
         styles.card,
         { backgroundColor: action.color },
@@ -19,9 +21,10 @@ export default function QuickActionCard({ action }: Props) {
       onPress={() => router.push(action.route)}
     >
       <View style={styles.top}>
-        <Ionicons name={action.icon} size={26} color={COLORS.white} />
-
-        <Ionicons name="arrow-forward-outline" size={17} color="#DCEBFF" />
+        <View style={styles.iconWrap}>
+          <Ionicons name={action.icon} size={23} color={COLORS.white} />
+        </View>
+        <Ionicons name="arrow-forward-outline" size={18} color="#DCEBFF" />
       </View>
 
       <View>
@@ -35,18 +38,26 @@ export default function QuickActionCard({ action }: Props) {
 const styles = StyleSheet.create({
   card: {
     flex: 1,
-    minHeight: 145,
+    minHeight: 154,
     borderRadius: 19,
     padding: 15,
     justifyContent: "space-between",
   },
   pressed: {
-    opacity: 0.8,
+    opacity: 0.84,
     transform: [{ scale: 0.98 }],
   },
   top: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
+  },
+  iconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 13,
+    backgroundColor: "rgba(255,255,255,0.13)",
+    justifyContent: "center",
     alignItems: "center",
   },
   title: {
