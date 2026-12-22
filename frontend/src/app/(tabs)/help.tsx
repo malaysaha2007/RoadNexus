@@ -18,6 +18,7 @@ import type { HelpCategoryId } from "@/types/help";
 import type { ReportLocation } from "@/types/report";
 import LocationCard from "@/components/report/LocationCard";
 import { api, useRecord } from "@/services/api";
+import HelpRequestDetailModal from "@/components/help/HelpRequestDetailModal";
 
 type HelpReceipt = {
   id: number;
@@ -53,6 +54,7 @@ export default function HelpScreen() {
   const [callError, setCallError] = useState("");
   const { data: history, error: historyError, retry: refreshHistory } =
     useRecord<HelpHistoryItem[]>("/help/history");
+  const [selectedHistoryItem, setSelectedHistoryItem] = useState<HelpHistoryItem | null>(null);
 
   const submitRequest = async () => {
     if (isSaving) return;
@@ -371,7 +373,14 @@ export default function HelpScreen() {
         ) : (
           <View style={styles.historyList}>
             {history.slice(0, 5).map(item => (
-              <View key={item.id} style={styles.historyItem}>
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityLabel={`View help request ${item.title}, reference ${item.id}`}
+                accessibilityHint="Opens the saved request details"
+                onPress={() => setSelectedHistoryItem(item)}
+                style={({ pressed }) => [styles.historyItem, pressed && styles.pressed]}
+              >
                 <View style={styles.historyItemIcon}>
                   <Ionicons name="hand-left-outline" size={18} color={C.cyan} />
                 </View>
@@ -384,11 +393,17 @@ export default function HelpScreen() {
                   <View style={styles.savedDot} />
                   <Text style={styles.savedBadgeText}>SAVED</Text>
                 </View>
-              </View>
+                <Ionicons name="chevron-forward" size={16} color={C.textSecondary} />
+              </Pressable>
             ))}
             <Text style={styles.historyFootnote}>Showing up to five of the latest 20 account requests returned by the backend.</Text>
           </View>
         )}
+
+        <HelpRequestDetailModal
+          request={selectedHistoryItem}
+          onClose={() => setSelectedHistoryItem(null)}
+        />
 
         <View style={styles.footer} />
       </ScrollView>
