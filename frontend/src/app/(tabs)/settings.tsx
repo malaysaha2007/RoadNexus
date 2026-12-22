@@ -1,3 +1,5 @@
+import type { StoredProfile } from "@/types/profile";
+import SystemReadinessCard from "@/components/home/SystemReadinessCard";
 import PrototypeSettings from "@/components/settings/PrototypeSettings";
 import { api, failure, signOut, useAccount, useRecord } from "@/services/api";
 import React, { useState } from "react";
@@ -17,10 +19,12 @@ import SettingsRow from "@/components/settings/SettingsRow";
 import SettingsToggleRow from "@/components/settings/SettingsToggleRow";
 import { LockSettings } from "@/components/auth/AppLock";
 
-type Preferences = Record<"hazardAlerts" | "soundAlerts" | "vibrationAlerts" | "nearbyVehicleAlerts" | "anonymousSharing", boolean>;
+type Preferences = Record<"activityUpdates" | "emergencyUpdates" | "hazardAlerts" | "soundAlerts" | "vibrationAlerts" | "nearbyVehicleAlerts" | "anonymousSharing", boolean>;
 
 export default function SettingsScreen() {
   const account = useAccount();
+  const {data:profile} = useRecord<StoredProfile|null>("/profile");
+  const contact = profile?.contacts?.[0];
   const { data, setData, error, retry } = useRecord<Preferences>("/settings");
   const [saving, setSaving] = useState(false);
 
@@ -81,12 +85,15 @@ export default function SettingsScreen() {
         </View>
 
         <SettingsSection title="PROFILE">
-          <SettingsRow icon="person-outline" title="Vehicle and contacts"
-            subtitle="View and edit your profile" onPress={() => router.push("/profile")} />
+          <SettingsRow icon="car-outline" title="Vehicle profile"
+            subtitle={[profile?.vehicleName,profile?.vehicleNumber].filter(Boolean).join(" · ") || "View and edit your vehicle"} onPress={() => router.push("/profile")} />
+          <SettingsRow icon="people-outline" title="Emergency contacts"
+            subtitle={[contact?.name,contact?.phone].filter(Boolean).join(" · ") || "View and edit emergency contacts"} onPress={() => router.push("/profile")} />
           <SettingsRow icon="log-out-outline" title="Sign out"
             subtitle={account ?? ""} onPress={signOut} />
         </SettingsSection>
         <LockSettings />
+        <SystemReadinessCard />
         <PrototypeSettings />
         <Text style={styles.headerSubtitle} onPress={retry}>
           {error ? "Offline. Tap to retry" : !data ? "Loading..." : saving ? "Saving..." :
@@ -102,6 +109,12 @@ export default function SettingsScreen() {
             onValueChange={value => change("hazardAlerts", value)}
           />
 
+          <SettingsToggleRow icon="time-outline" title="Activity updates"
+            subtitle="Show submitted reports and drafts in your inbox."
+            value={data.activityUpdates} onValueChange={value=>change("activityUpdates",value)} />
+          <SettingsToggleRow icon="hand-left-outline" title="Emergency-related updates"
+            subtitle="Show confirmations for your private help records."
+            value={data.emergencyUpdates} onValueChange={value=>change("emergencyUpdates",value)} />
           <SettingsToggleRow
             icon="volume-high-outline"
             title="Sound alerts"
@@ -139,6 +152,13 @@ export default function SettingsScreen() {
         </SettingsSection>
 
         </View>}
+        <SettingsSection title="APP APPEARANCE">
+          <View style={{flexDirection:"row",padding:16,gap:12,alignItems:"center"}}>
+            <Ionicons name="moon-outline" size={20} color={COLORS.cyan}/>
+            <Text style={[styles.introTitle,{flex:1}]}>Dark appearance</Text>
+            <Text style={styles.introSubtitle}>CURRENT</Text>
+          </View>
+        </SettingsSection>
         <SettingsSection title="SUPPORT">
           <SettingsRow
             icon="help-circle-outline"
@@ -164,7 +184,7 @@ export default function SettingsScreen() {
           </Text>
 
           <Text style={styles.versionText}>
-            Preferences are currently stored for this session.
+            Preferences are saved to your account.
           </Text>
         </View>
       </ScrollView>

@@ -91,7 +91,8 @@ export default function ProfileScreen() {
             {profile.contacts.map((contact, index) => (
               <View key={index} style={styles.contact}>
                 <Text style={s.copy}>{index ? "Contact " + (index + 1) : "Primary contact"}</Text>
-                {!!contact.phone && <Text selectable style={styles.value}>{contact.phone}</Text>}
+                {!!contact.name && <Text style={styles.value}>{contact.name}</Text>}
+              {!!contact.phone && <Text selectable style={styles.value}>{contact.phone}</Text>}
                 {!!contact.email && <Text selectable style={styles.value}>{contact.email}</Text>}
                 {!contact.phone && !contact.email && <Text style={styles.value}>Not provided</Text>}
               </View>

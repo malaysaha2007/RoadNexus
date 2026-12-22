@@ -26,6 +26,8 @@ export const INCIDENT_TYPES: IncidentOption[] = [
     icon: "construct-outline",
     description: "Broken-down vehicle",
   },
+  { title:"Debris", icon:"cube-outline", description:"Objects on the road" },
+  { title:"Fire / Smoke", icon:"flame-outline", description:"Possible fire hazard" },
   {
     title: "Other Hazard",
     icon: "warning-outline",

@@ -15,8 +15,8 @@ export const HELP_CATEGORIES: HelpCategory[] = [
   },
   {
     id: "breakdown",
-    title: "Vehicle Breakdown",
-    description: "Vehicle damaged or stopped",
+    title: "Roadside assistance",
+    description: "Breakdown, flat tyre or vehicle trouble",
     icon: "car-outline",
   },
   {
@@ -27,7 +27,7 @@ export const HELP_CATEGORIES: HelpCategory[] = [
   },
   {
     id: "personal_safety",
-    title: "Personal Safety",
+    title: "Police / personal safety",
     description: "Immediate personal safety concern",
     icon: "shield-checkmark-outline",
   },

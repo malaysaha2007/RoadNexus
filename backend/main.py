@@ -5,6 +5,7 @@ import hmac
 import mailer
 import reporting
 import inbox
+import navigation
 import time
 import os
 import secrets
@@ -88,7 +89,7 @@ def device(request: HttpRequest, response: Response,
             (digest(claims["jti"]), claims["sub"], now)).fetchone()
         if row is None:
             raise HTTPException(401, "Sign in again")
-        if request.url.path not in ("/auth/logout", "/reports/drafts", "/notifications/sync"):
+        if request.url.path not in ("/auth/logout", "/reports/drafts", "/notifications/sync", "/prototypes") and not request.url.path.startswith("/road/"):
             db.execute("UPDATE sessions SET expires=%s WHERE id=%s", (now + IDLE_SECONDS, row["session_id"]))
             issue_session(request, response, row["id"], claims["jti"], now)
     return row
@@ -127,6 +128,7 @@ class EmailLogin(BaseModel):
 
 
 class Contact(BaseModel):
+    name: str = Field(default="", max_length=80)
     phone: str = Field(default="", pattern=r"^([6-9][0-9]{9})?$")
     email: str = Field(default="", max_length=254, pattern=r"^([^\s@]+@[^\s@]+\.[^\s@]+)?$")
 
@@ -286,11 +288,35 @@ def logout(response: Response, user=Depends(device), db=Depends(connection)):
 
 
 class Settings(BaseModel):
+    activityUpdates: bool = True
+    emergencyUpdates: bool = True
     hazardAlerts: bool = True
     soundAlerts: bool = True
     vibrationAlerts: bool = True
     nearbyVehicleAlerts: bool = True
     anonymousSharing: bool = True
+    hazardDistance: Literal[500, 1000, 2000] = 500
+    appearance: Literal["Light", "Dark", "System"] = "Dark"
+    mapAppearance: Literal["Light", "Dark"] = "Dark"
+    units: Literal["Metric", "Imperial"] = "Metric"
+    peerVisible: bool = True
+    voiceNavigation: bool = False
+    voiceHazards: bool = True
+    criticalOnly: bool = False
+    keepAwake: bool = True
+    minimalDrive: bool = True
+    autoDrive: bool = False
+    recalculate: bool = False
+    avoidTolls: bool = False
+    avoidHighways: bool = False
+    preferFewerHazards: bool = False
+    aiDetection: bool = True
+    autoCapture: bool = True
+    attachGps: bool = True
+    aiDescription: bool = True
+    hazardCategories: list[str] = Field(default_factory=lambda: ["Pothole","Debris","Roadblock","Accident","Fire / Smoke","Other Hazard","Traffic Jam","Vehicle Breakdown"], max_length=16)
+    sosLocation: bool = True
+    sosMessage: str = Field(default="I need assistance. Please contact me.", min_length=1, max_length=500)
 
 
 class ProfileConfirmation(BaseModel):
@@ -338,6 +364,20 @@ def preferences(user=Depends(device)):
     return Settings.model_validate_json(user["settings"] or "{}")
 
 
+@app.patch("/settings")
+def update_settings(body: dict, user=Depends(device), db=Depends(connection)):
+    if not body or body.keys() - Settings.model_fields.keys():
+        raise HTTPException(422, "Unknown preference")
+    with db.transaction():
+        row = db.execute("SELECT settings FROM devices WHERE id=%s FOR UPDATE", (user["id"],)).fetchone()
+        try:
+            updated = Settings.model_validate(json.loads(row["settings"] or "{}") | body)
+        except ValueError:
+            raise HTTPException(422, "Invalid preference")
+        db.execute("UPDATE devices SET settings=%s WHERE id=%s", (updated.model_dump_json(), user["id"]))
+    return updated
+
+
 @app.put("/settings")
 def settings(body: Settings, user=Depends(device), db=Depends(connection)):
     with db.transaction():
@@ -366,6 +406,13 @@ def save(db, user, kind, title, body, files=()):
     return {"id": key}
 
 
+@app.get("/help/history")
+def help_history(user=Depends(device), db=Depends(connection)):
+    return db.execute("""SELECT id,title,description,created,latitude,longitude
+        FROM activity WHERE owner=%s AND kind='Help' ORDER BY id DESC LIMIT 20""",
+        (user["id"],)).fetchall()
+
+
 @app.post("/help")
 def help_request(body: Request, user=Depends(device), db=Depends(connection)):
     return save(db, user, "Help", body.category.replace("_", " ").title(), body)
@@ -377,7 +424,30 @@ inbox.register(app, device, connection)
 
 @app.get("/activity")
 def activity(user=Depends(device), db=Depends(connection)):
-    rows = db.execute("""SELECT id,kind,title,description,created,latitude,longitude,
+    rows = db.execute("""SELECT id,kind,title,description,created,latitude,longitude,severity,
         (SELECT count(*) FROM attachments WHERE activity_id=activity.id) AS files
         FROM activity WHERE owner=%s ORDER BY id DESC LIMIT 50""", (user["id"],))
     return [dict(row) for row in rows]
+
+
+@app.get("/dashboard")
+def dashboard(days: Literal["7", "30", "all"] = "all", user=Depends(device), db=Depends(connection)):
+    # Aggregate the full selected period while bounding the detailed history on mobile.
+    return db.execute("""
+        WITH filtered AS (
+            SELECT id,kind,title,description,created,latitude,longitude,severity
+            FROM activity WHERE owner=%s
+              AND (%s='all' OR created::timestamptz >= now()-make_interval(days => %s))
+        ), counts AS (
+            SELECT kind,title,severity,count(*) AS total FROM filtered GROUP BY kind,title,severity
+        ), recent AS (
+            SELECT f.*,(SELECT count(*) FROM attachments WHERE activity_id=f.id) AS files
+            FROM filtered f ORDER BY id DESC LIMIT 50
+        )
+        SELECT coalesce((SELECT json_agg(counts) FROM counts),'[]') AS counts,
+               coalesce((SELECT json_agg(recent ORDER BY id DESC) FROM recent),'[]') AS recent
+        """,(user["id"],days,0 if days=="all" else int(days))).fetchone()
+
+import road
+road.install(app, device, connection)
+navigation.install(app, device, connection)

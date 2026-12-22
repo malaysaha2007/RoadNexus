@@ -155,7 +155,7 @@ export default function AccountGate({initial, onSaved, onCancel}:Props) {
               : <EmailField value={email} change={value=>update({email:value,name:suggestedName(value)})}/>}
             {signup && !editing && !sent && step===0 && <View style={{gap:5,padding:14,borderRadius:14,backgroundColor:"#102942"}}>
               <Text style={s.label}>App permissions</Text>
-              <Text style={s.copy}>Continue to allow location for nearby alerts while using RoadNexus. Location is required and sent to the server for matching.</Text>
+              <Text style={s.copy}>Location is required. While the app is open, RoadNexus sends your location to the server for hazard alerts. Peer radar automatically shares your approximate direction and distance with nearby users.</Text>
               <Text style={s.copy}>Camera for scanning and photo access for attachments are optional. Notifications appear in the app.</Text>
               {!!error && Platform.OS!=="web" && <LinkButton title="Open app settings" onPress={()=>run(()=>Linking.openSettings())}/>}
             </View>}

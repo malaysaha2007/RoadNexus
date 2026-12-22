@@ -59,12 +59,15 @@ export default function ProfileFields({profile:p, update, step, editing, same, t
 
   if (step === 1) return <>
     {p.contacts.map((contact,i) => {
-      const change = (phone:string, email:string) => update({contacts:p.contacts.map((c,j)=>j===i ? {phone,email}:c)});
+      const change = (phone:string, email:string) => update({contacts:p.contacts.map((c,j)=>j===i ? {...c,phone,email}:c)});
       return <View style={s.box} key={i}>
         <View style={[s.row,{justifyContent:"space-between"}]}>
           <Text style={s.hint}>{i===0 ? "PRIMARY CONTACT" : "CONTACT " + (i+1)}</Text>
           {i>0 && <LinkButton title="Remove" onPress={()=>update({contacts:p.contacts.filter((_,j)=>j!==i)})}/>}
         </View>
+        <Field label="Contact name (optional)" icon="person-outline" autoCapitalize="words" maxLength={80}
+          value={contact.name ?? ""} placeholder="Family member or friend"
+          onChangeText={name=>update({contacts:p.contacts.map((c,j)=>j===i ? {...c,name}:c)})}/>
         <Field label="Emergency phone (+91)" icon="call-outline" keyboardType="phone-pad" value={contact.phone}
           placeholder="10-digit mobile number" onChangeText={v=>change(digits(v),contact.email)}/>
         <Field label="Emergency email" icon="mail-outline" keyboardType="email-address" maxLength={254}

@@ -7,6 +7,8 @@ import type { Draft } from "@/services/drafts";
 import type { IncidentType, ReportLocation } from "@/types/report";
 import { addressFor } from "./RoadCamera";
 import IncidentTypeSelector from "./IncidentTypeSelector";
+import SeverityPicker from "./SeverityPicker";
+import type { Severity } from "@/services/activity";
 import DescriptionInput from "./DescriptionInput";
 import LocationCard from "./LocationCard";
 import MediaUploadCard from "./MediaUploadCard";
@@ -15,6 +17,7 @@ import SubmitReportButton from "./SubmitReportButton";
 type Props = { draft?: Draft; done: () => void };
 export default function ReportEditor({ draft, done }: Props) {
   const [type, setType] = useState<IncidentType | null>(draft?.incident_type ?? null);
+  const [severity,setSeverity] = useState<Severity | null>(draft?.severity ?? null);
   const [description, setDescription] = useState(draft?.description ?? "");
   const [lat, setLat] = useState(draft?.latitude.toString() ?? "");
   const [lng, setLng] = useState(draft?.longitude.toString() ?? "");
@@ -38,11 +41,11 @@ export default function ReportEditor({ draft, done }: Props) {
   }
   async function save(action:"edit"|"submit"|"discard") {
     if (busy) return;
-    if (action !== "discard" && (!type || !description.trim() || !location)) {
-      notify("Check report", "Select a type, describe the incident and enter valid coordinates.");
+    if (action !== "discard" && (!type || !severity || !description.trim() || !location)) {
+      notify("Check report", "Select a type and severity, describe the incident and enter valid coordinates.");
       return;
     }
-    const payload = { incident_type:type, description:description.trim(), location,
+    const payload = { incident_type:type, severity, description:description.trim(), location,
       nearby_landmark:landmark.trim(), location_address:address.trim(), draft_id:draft?.id };
     setBusy(true);
     try {
@@ -73,9 +76,11 @@ export default function ReportEditor({ draft, done }: Props) {
     </View>}
     <Text style={s.heading}>01   Incident type</Text>
     <IncidentTypeSelector selectedType={type} onSelect={setType} />
-    <Text style={s.heading}>02   Description</Text>
+    <Text style={s.heading}>02   Set severity</Text>
+    <SeverityPicker selectedSeverity={severity} setSelectedSeverity={setSeverity} />
+    <Text style={s.heading}>03   Description</Text>
     <DescriptionInput value={description} onChange={setDescription} />
-    <Text style={s.heading}>03   Incident location</Text>
+    <Text style={s.heading}>04   Incident location</Text>
     {!draft && <LocationCard location={location} onLocationChange={p => {
       changePoint(String(p.latitude),String(p.longitude)); setLookup(p);
     }} />}
@@ -94,7 +99,7 @@ export default function ReportEditor({ draft, done }: Props) {
     <Text style={s.label}>Nearby landmark · optional</Text>
     <TextInput style={s.input} accessibilityLabel="Nearby landmark" value={landmark} maxLength={200} placeholder="Bridge, junction or building"
       placeholderTextColor={C.textSecondary} onChangeText={setLandmark} />
-    {!draft && <><Text style={s.heading}>04   Photos or videos</Text>
+    {!draft && <><Text style={s.heading}>05   Photos or videos</Text>
       <MediaUploadCard mediaUris={media} onMediaChange={setMedia} /></>}
     <View style={{height:20}} />
     <SubmitReportButton loading={busy} onPress={()=>save("submit")} />

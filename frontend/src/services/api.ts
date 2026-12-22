@@ -126,7 +126,8 @@ async function request<T>(path: string, method: string, token?: string, data?: u
   const current = session;
   const started = Date.now();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000);
+  // Avoid holding the launch screen for the full upload timeout if the API is offline.
+  const timer = setTimeout(() => controller.abort(), path === "/auth/session" ? 10000 : 45000);
   try {
     const headers: Record<string,string> = {};
     if (web) headers["X-RoadNexus-Web"] = "1";
@@ -161,7 +162,7 @@ async function request<T>(path: string, method: string, token?: string, data?: u
       throw new Error("RoadNexus returned error " + response.status);
     }
     const refreshed = response.headers.get("X-Session-Token");
-    if (path !== "/reports/drafts" && path !== "/notifications/sync" && token && current && current === session && started >= current.lastActive) {
+    if (path !== "/reports/drafts" && path !== "/notifications/sync" && path !== "/prototypes" && !path.startsWith("/road/") && token && current && current === session && started >= current.lastActive) {
       current.lastActive = started;
       scheduleExpiry(current);
       if (!web && refreshed && refreshed !== current.token) {
@@ -214,19 +215,26 @@ export function failure(error: unknown) {
   notify("Could not save", error instanceof Error ? error.message : "Check your connection.");
 }
 
-export function useRecord<T>(path: string) {
+export function useRecord<T>(path: string, retryDelayMs?: number) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useFocusEffect(useCallback(() => {
     let active = true;
     if (attempt) setError(false);
-    api<T>(path).then(value => {
-      if (active) { setData(value); setError(false); }
-    }).catch(() => {
-      if (active) setError(true);
-    });
-    return () => { active = false; };
-  }, [path, attempt]));
+    if (path.startsWith("/dashboard?")) setData(undefined);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function load() {
+      api<T>(path).then(value => {
+        if (active) { setData(value); setError(false); }
+      }).catch(() => {
+        if (!active) return;
+        setError(true);
+        if (retryDelayMs) timer = setTimeout(load, retryDelayMs);
+      });
+    }
+    load();
+    return () => { active = false; clearTimeout(timer); };
+  }, [path, attempt, retryDelayMs]));
   return { data, setData, error, retry: () => setAttempt(n => n + 1) };
 }

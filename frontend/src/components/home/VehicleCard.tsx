@@ -1,3 +1,4 @@
+import { useInbox } from "@/services/inbox";
 import type { StoredProfile } from "../../types/profile";
 
 import { View, Text, StyleSheet } from "react-native";
@@ -9,6 +10,7 @@ import {
 } from "../../constants/homeData";
 
 export default function VehicleCard({ data, error }: { data?: StoredProfile | null; error: boolean }) {
+  const {ready}=useInbox();
   return (
     <View style={styles.card}>
       <View style={styles.header}>
@@ -51,8 +53,8 @@ export default function VehicleCard({ data, error }: { data?: StoredProfile | nu
             />
 
             <Text style={styles.value}>
-              {metric.value}
-              <Text style={styles.unit}> {metric.unit}</Text>
+              {metric.label==="GPS" ? (ready ? "On" : "Off") : metric.value}
+              <Text style={styles.unit}> {metric.label==="GPS" ? "" : metric.unit}</Text>
             </Text>
 
             <Text style={styles.label}>{metric.label}</Text>

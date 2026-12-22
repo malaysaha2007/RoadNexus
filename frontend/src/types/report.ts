@@ -1,4 +1,6 @@
 export type IncidentType =
+  | "Debris"
+  | "Fire / Smoke"
   | "Pothole"
   | "Accident"
   | "Roadblock"

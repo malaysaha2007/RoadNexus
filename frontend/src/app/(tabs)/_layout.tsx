@@ -57,6 +57,20 @@ function Navigation() {
         name="dashboard"
         options={{
           title: "Dashboard",
+          tabBarActiveTintColor: "#38BDF8",
+          tabBarInactiveTintColor: "#A6B8D2",
+          tabBarStyle: {
+            backgroundColor: "#151F32",
+            borderColor: "#2A3952",
+            borderWidth: 1,
+            borderRadius: 24,
+            marginHorizontal: 10,
+            marginBottom: 8,
+            height: 66,
+            paddingTop: 6,
+            paddingBottom: 8,
+            elevation: 6,
+          },
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="stats-chart-outline" size={size} color={typeof color === "string" ? color : "#64748B"} />
           ),

@@ -26,7 +26,7 @@
     "plugins": [
       "expo-router",
       ["expo-camera", {"cameraPermission":"Use the camera to scan road hazards for review.","recordAudioAndroid":false,"barcodeScannerEnabled":false}],
-      ["expo-location", {"locationWhenInUsePermission":"Use your location while RoadNexus is open to check for nearby hazards and estimate report positions."}],
+      ["expo-location", {"locationWhenInUsePermission":"RoadNexus uses your location for hazard alerts and reports. Peer radar automatically shares your approximate direction and distance with nearby users while the app is open."}],
       [
         "expo-splash-screen",
         {

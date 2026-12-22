@@ -87,7 +87,7 @@ export function usePosition(locked: boolean) {
           stop = () => navigator.geolocation.clearWatch(id);
         } else {
           const sub = await Location.watchPositionAsync({
-            accuracy: Location.Accuracy.High, timeInterval: 5000, distanceInterval: 5,
+            accuracy: Location.Accuracy.High, timeInterval: 1000, distanceInterval: 5,
             mayShowUserSettingsDialog: false,
           }, p => accept(p.coords), fail);
           if (valid()) stop = () => sub.remove();
