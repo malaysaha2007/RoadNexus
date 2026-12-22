@@ -92,3 +92,6 @@ pgpass.conf
 .vscode/
 .idea/
 .venv/
+
+# Local encrypted JWT signing key
+backend/.jwt-key

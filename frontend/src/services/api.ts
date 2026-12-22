@@ -3,7 +3,13 @@ import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 import { Platform, Alert, AppState } from "react-native";
 import { fetch } from "expo/fetch";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useFocusEffect } from "expo-router";
 import { backgroundLock, clearLockState, loadLock, locked } from "./appLock";
 
@@ -218,23 +224,75 @@ export function failure(error: unknown) {
 export function useRecord<T>(path: string, retryDelayMs?: number) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    if (attempt) setError(false);
-    if (path.startsWith("/dashboard?")) setData(undefined);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    function load() {
-      api<T>(path).then(value => {
-        if (active) { setData(value); setError(false); }
-      }).catch(() => {
-        if (!active) return;
-        setError(true);
-        if (retryDelayMs) timer = setTimeout(load, retryDelayMs);
-      });
+  const [loading, setLoading] = useState(true);
+
+  const requestId = useRef(0);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const refreshRef = useRef<(() => Promise<void>) | null>(null);
+
+  const refresh = useCallback(async () => {
+    const currentRequest = ++requestId.current;
+
+    if (retryTimer.current !== null) {
+      clearTimeout(retryTimer.current);
+      retryTimer.current = null;
     }
-    load();
-    return () => { active = false; clearTimeout(timer); };
-  }, [path, attempt, retryDelayMs]));
-  return { data, setData, error, retry: () => setAttempt(n => n + 1) };
+
+    if (path.startsWith("/dashboard?")) {
+      setData(undefined);
+    }
+
+    setLoading(true);
+    setError(false);
+
+    try {
+      const value = await api<T>(path);
+
+      if (requestId.current !== currentRequest) return;
+      setData(value);
+    } catch {
+      if (requestId.current !== currentRequest) return;
+
+      setError(true);
+
+      if (retryDelayMs && retryDelayMs > 0) {
+        retryTimer.current = setTimeout(() => {
+          retryTimer.current = null;
+          void refreshRef.current?.();
+        }, retryDelayMs);
+      }
+    } finally {
+      if (requestId.current === currentRequest) {
+        setLoading(false);
+      }
+    }
+  }, [path, retryDelayMs]);
+
+  useFocusEffect(
+    useCallback(() => {
+      refreshRef.current = refresh;
+      void refresh();
+
+      return () => {
+        refreshRef.current = null;
+        requestId.current += 1;
+
+        if (retryTimer.current !== null) {
+          clearTimeout(retryTimer.current);
+          retryTimer.current = null;
+        }
+      };
+    }, [refresh])
+  );
+
+  return {
+    data,
+    setData,
+    error,
+    loading,
+    refresh,
+    retry: () => {
+      void refresh();
+    },
+  };
 }

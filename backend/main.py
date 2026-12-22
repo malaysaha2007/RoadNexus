@@ -22,7 +22,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, model_validator
 
-DB = os.getenv("ROADNEXUS_DB", str(Path(__file__).resolve().parents[1] / "database/roadnexus.sqlite3"))
+JWT_KEY_FILE = Path(__file__).resolve().parent / ".jwt-key"
 app = FastAPI()
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
                    allow_credentials=True, allow_methods=["GET", "POST", "PUT"],
@@ -35,7 +35,7 @@ ISSUER = "roadnexus-api"
 
 def signing_key():
     # Persist across Uvicorn restarts, encrypted for the Windows user running this app.
-    path = Path(DB + ".jwt-key")
+    path = JWT_KEY_FILE
     if not path.exists():
         blob = win32crypt.CryptProtectData(secrets.token_bytes(32), "RoadNexus JWT", None, None, None, 1)
         try:
@@ -402,7 +402,7 @@ def save(db, user, kind, title, body, files=()):
                             VALUES(%s,%s,%s,%s,%s,%s) RETURNING id""", (user["id"], kind, title, body.description.strip(),
                             body.location.latitude, body.location.longitude)).fetchone()["id"]
         for upload in files:
-            db.execute("INSERT INTO attachments VALUES (%s,%s)", (key, upload.file.read()))
+            db.execute("INSERT INTO attachments (activity_id, content) VALUES (%s,%s)", (key, upload.file.read()))
     return {"id": key}
 
 
