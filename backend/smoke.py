@@ -167,6 +167,7 @@ uvicorn.run(main.app, port=18019)
         profile = call("/profile", token)
         assert profile["name"] == "Test Driver" and len(profile["contacts"]) == 5
         profile["name"] = "Edited"
+        profile["contacts"][0]["name"] = "Primary contact"
         def profile_error(body, expected, method="PUT", path="/profile"):
             try:
                 call(path, token, body, method)
@@ -256,8 +257,9 @@ uvicorn.run(main.app, port=18019)
         except HTTPError as error:
             assert error.code==404
         assert call(path,token)["prototype_id"] == pair["prototype_id"]
-        edited = dict(json.loads(payload),draft_id=key,nearby_landmark="Test bridge",location_address="Test street")
+        edited = dict(json.loads(payload),severity="High",incident_type="Debris",draft_id=key,nearby_landmark="Test bridge",location_address="Test street")
         assert call(path,token,edited,"PUT")["nearby_landmark"] == "Test bridge"
+        assert call(path,token)["severity"] == "High"
         final = parts.split('\r\n--abc\r\nContent-Disposition: form-data; name="media"')[0].replace(payload,json.dumps(edited))+"\r\n--abc--\r\n"
         call("/reports",token,final.encode(),"POST","multipart/form-data; boundary=abc")
         try:
@@ -268,6 +270,15 @@ uvicorn.run(main.app, port=18019)
         assert not call("/reports/drafts",token)
         with test_connection() as check:
             assert check.execute("SELECT count(*) FROM incident_reports JOIN incident_media USING(report_id) WHERE capture_source='Prototype' AND (location)[0]=80 AND (location)[1]=20").fetchone()[0]==1
+        for period in ("all","30","7"):
+            overview = call("/dashboard?days="+period,token)
+            assert sum(c["total"] for c in overview["counts"]) == 3
+            assert overview["recent"][0]["severity"] == "High"
+            assert overview["recent"][0]["title"] == "Debris"
+        assert call("/dashboard",other) == {"counts":[],"recent":[]}
+        call("/settings",token,dict(activityUpdates=False,emergencyUpdates=False),"PUT")
+        assert not sync(token)["items"]
+        print("Dashboard periods, severity, privacy and notification preferences passed")
         print("Camera, prototype, draft and final report tests passed")
         for path, expected in [("/activity", 401), ("/help", 422)]:
             try:

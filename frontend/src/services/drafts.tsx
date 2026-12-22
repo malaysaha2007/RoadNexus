@@ -6,6 +6,7 @@ import { locked } from "./appLock";
 import type { IncidentType } from "@/types/report";
 
 export type Draft = {
+  severity?: import("./activity").Severity | null;
   id: string; incident_type: IncidentType; description: string;
   latitude: number; longitude: number; nearby_landmark: string; location_address: string;
   ai_label: string | null; ai_confidence: number | null; prototype_id: string | null;

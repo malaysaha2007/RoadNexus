@@ -2,8 +2,10 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { COLORS } from "../../constants/colors";
+import { useRoad } from "@/services/road";
 
 export default function NetworkCard() {
+  const { snapshot, failed } = useRoad();
   return (
     <View style={styles.card}>
       <View style={styles.header}>
@@ -27,8 +29,14 @@ export default function NetworkCard() {
         <Text style={styles.statusValue}>Not connected</Text>
       </View>
       <Text style={styles.note}>
-        Vehicle-to-vehicle sharing is inactive until the communication backend and vehicle nodes are configured.
+        Direct vehicle links are offline. Peer radar uses the RoadNexus server to automatically share your approximate direction and distance with nearby users while the app is open.
       </Text>
+      <View style={styles.statusRow}>
+        <Text style={styles.statusLabel}>Peer radar</Text>
+        <Text style={[styles.statusValue, snapshot && { color: COLORS.cyan }]}>
+          {snapshot ? `Active · ${snapshot.peers.length} nearby` : failed ? "Reconnecting…" : "Connecting…"}
+        </Text>
+      </View>
 
       <Pressable
         accessibilityRole="button"

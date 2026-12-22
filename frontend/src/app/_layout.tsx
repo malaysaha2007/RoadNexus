@@ -1,3 +1,5 @@
+import { PreferencesProvider } from "@/services/preferences";
+import { RoadProvider } from "@/services/road";
 import { InboxProvider } from "@/services/inbox";
 import { Stack } from "expo-router";
 import { ActivityIndicator, Button, Text, View } from "react-native";
@@ -34,13 +36,15 @@ function AppContent() {
   return (
     <SafeAreaView edges={["top"]} onTouchStart={recordInteraction} style={{ flex: 1, backgroundColor: account ? COLORS.background : "#060e1e" }}>
       {account ? (
-        <InboxProvider key={account}>
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: COLORS.background } }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen name="profile" options={{ title: "My profile" }} />
-            <Stack.Screen name="notifications" />
-          </Stack>
-        </InboxProvider>
+        <PreferencesProvider key={account}><InboxProvider>
+          <RoadProvider>
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: COLORS.background } }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="profile" options={{ title: "My profile" }} />
+              <Stack.Screen name="notifications" />
+            </Stack>
+          </RoadProvider>
+        </InboxProvider></PreferencesProvider>
       ) : <AccountGate />}
     </SafeAreaView>
   );

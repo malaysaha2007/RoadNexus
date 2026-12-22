@@ -62,7 +62,7 @@ def predict(image, name):
             yield score, label
 
 
-def analyze(raw):
+def analyze(raw, detect=True):
     if not raw.startswith(b"\xff\xd8"):
         raise HTTPException(422, "Use a JPEG camera image.")
     if not LOCK.acquire(timeout=4):
@@ -78,7 +78,9 @@ def analyze(raw):
             scale = 1600 / max(frame.shape[:2])
             frame = cv2.resize(frame, None, fx=scale, fy=scale)
         files = ["hazards.onnx", "crash.onnx"]
-        if (MODELS/"custom.onnx").exists():
+        if not detect:
+            files = []
+        if detect and (MODELS/"custom.onnx").exists():
             files.append("custom.onnx")
         try:
             score, label = max((p for file in files for p in predict(frame, file)), default=(None,None))

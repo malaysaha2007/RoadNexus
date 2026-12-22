@@ -1,4 +1,4 @@
-export type Contact = { phone: string; email: string };
+export type Contact = { name?:string; phone: string; email: string };
 export type Profile = {
   name: string;
   phone: string;

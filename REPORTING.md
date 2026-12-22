@@ -53,7 +53,7 @@ For expansion, collect consented examples across road types, weather and lightin
 
 ## Nearby alerts and notifications
 
-For a new installation, run backend/setup_notifications.py after setup_reports.py and before smoke.py, while the temporary administrative login is available. Both migrations are already applied to the local RoadNexus database.
+For a new installation, run backend/setup_notifications.py after setup_reports.py, then run backend/setup_dashboard.py before smoke.py, while the temporary administrative login is available. These migrations are already applied to the local RoadNexus database.
 
 During signup, allow location while using the app. Camera and native media library permissions are requested for optional scan and attachment features. You can decline them. Web file selection uses the browser picker. On an existing account, sign in and allow location on the location screen. Browsers need localhost or HTTPS and device location enabled.
 

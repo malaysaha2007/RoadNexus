@@ -4,6 +4,7 @@ import { CameraView, useCameraPermissions } from "expo-camera";
 import { File } from "expo-file-system";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as Location from "expo-location";
+import { usePreferences } from "@/services/preferences";
 import { api } from "@/services/api";
 import type { Draft } from "@/services/drafts";
 import { COLORS } from "@/constants/colors";
@@ -24,6 +25,8 @@ function cleanup(uri?: string) {
 }
 
 export default function RoadCamera({ onDraft, onStop }: {onDraft: (d: Draft) => void; onStop: () => void}) {
+  const {data:prefs} = usePreferences();
+  const automatic = prefs.aiDetection && prefs.autoCapture;
   const [permission, ask] = useCameraPermissions();
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState("Preparing camera…");
@@ -34,6 +37,7 @@ export default function RoadCamera({ onDraft, onStop }: {onDraft: (d: Draft) => 
   const [enabled, setEnabled] = useState(false);
   async function start() {
     try {
+      if (!prefs.attachGps) throw Error("Automatic GPS attachment is off. Use the manual report form or enable GPS attachment in Settings.");
       if (!permission?.granted && !(await ask()).granted) throw Error("Allow camera access or use manual reporting.");
       if (!(await Location.requestForegroundPermissionsAsync()).granted) throw Error("Allow location access to continue scanning.");
       setEnabled(true);
@@ -45,7 +49,7 @@ export default function RoadCamera({ onDraft, onStop }: {onDraft: (d: Draft) => 
     return () => sub.remove();
   }, [enabled, onStop]);
   useEffect(() => {
-    if (!ready || error) return;
+    if (!ready || error || (!automatic && !requested)) return;
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
     async function frame() {
@@ -88,7 +92,7 @@ export default function RoadCamera({ onDraft, onStop }: {onDraft: (d: Draft) => 
     }
     timer = setTimeout(frame, 400);
     return () => { active = false; clearTimeout(timer); };
-  }, [ready, error, onDraft]);
+  }, [ready, error, onDraft, automatic, requested]);
   return <View style={styles.box}>
     <Text style={styles.title}>Road scan</Text>
     <Text style={styles.copy}>Use only while safely parked or as a passenger. Frames and GPS go to your RoadNexus server. A match saves a private draft. No automatic submission.</Text>
@@ -97,7 +101,7 @@ export default function RoadCamera({ onDraft, onStop }: {onDraft: (d: Draft) => 
         onMountError={() => setError("Camera unavailable. Close other camera apps and retry.")} />
       <Text style={styles.copy}>{status}</Text>
       <Pressable disabled={requested || !ready} style={styles.button} onPress={() => { keep.current = true; setRequested(true); }}>
-        <Text style={styles.action}>{requested ? "Capturing next frame…" : "Keep next photo for review"}</Text>
+        <Text style={styles.action}>{requested ? "Capturing next frame…" : automatic ? "Keep next photo for review" : "Take photo for review"}</Text>
       </Pressable>
     </> : <Pressable onPress={start} style={styles.button}><Text style={styles.action}>Start camera & GPS</Text></Pressable>}
     <Pressable onPress={onStop} style={{padding:12}}><Text style={styles.action}>{enabled ? "Stop scan" : "Back to report"}</Text></Pressable>

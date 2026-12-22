@@ -64,10 +64,28 @@ build/
 .env
 .env.*
 !.env.example
+.envrc
+.npmrc
+credentials.json
+*service-account*.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+google-services.json
+GoogleService-Info.plist
+*.keystore
+*.pfx
+*.jwt-key
+*.pgpass
+pgpass.conf
+/frontend/android/
+/frontend/ios/
 
 # Database backups
 *.dump
 *.backup
+*.sqlite*
+*.db
+*.db-*
 
 
 # IDE

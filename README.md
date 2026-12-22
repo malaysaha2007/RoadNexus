@@ -15,7 +15,7 @@ Check http://127.0.0.1:8010/health. The API connects to local PostgreSQL 18 on p
 
 ```cmd
 cd frontend
-npx expo start
+npm start
 ```
 
 Scan the QR code with a compatible Expo client on the same trusted Wi-Fi, or press W for web. These development servers use unencrypted HTTP. Use test data only. For desktop-only access, use --host 127.0.0.1 for Uvicorn and add --localhost to the Expo command.
@@ -67,3 +67,13 @@ The smoke test uses a simulated inbox, an isolated PostgreSQL schema and port 18
 ## AI road reports
 
 See [Reporting setup and testing](REPORTING.md) for the one-time reporting migration, model downloads, camera review workflow, and Raspberry Pi pairing. New incident reports and drafts use the public schema. Attachment bytes and dashboard history stay in roadnexus_app.
+
+## Map navigation
+
+Restart the API and Metro after updating dependencies. Use Expo Go for testing. For custom Android builds set GOOGLE_MAPS_API_KEY to a restricted Maps SDK for Android key before building. Rebuild clients that lack react-native-maps. The dashboard map opens without a destination and uses the existing 5 km feed. Tap the expand icon or Drive mode for the full map. Select **Where to?**, use current location or search for an origin, confirm a destination, then preview the route. JBP and BWN are shortcuts for Jabalpur and Bardhaman. Use **Route info** to inspect upcoming maneuvers and tap the hazard count to inspect reports. The speaker starts muted. The road alert setting also controls spoken hazard warnings.
+
+Navigation uses foreground GPS while Dashboard is active. If you leave the route, use **Route from here** to request new directions. Distances and arrival times are estimates without live traffic. Reports within 60 m of the road line can include side roads. The server polls no external routing service during guidance. The app refreshes route reports from the local API every 15 seconds. A single API worker keeps up to 32 route geometries in memory. Replan after server restart, eviction or 15 minutes without a route report request.
+
+The default services are for light development use. Android uses Google Maps and iOS uses Apple Maps. The web map requests visible tiles from [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/). The API sends submitted place searches to [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) and driving endpoints to [OSRM](https://routing.openstreetmap.de/about.html). For deployment, configure a suitable provider using EXPO_PUBLIC_MAP_TILES (XYZ template), ROADNEXUS_SEARCH_URL (Nominatim search endpoint) and ROADNEXUS_ROUTER_URL (OSRM route endpoint through /route/v1/driving). Update attribution and disclosures when changing providers.
+
+Run the navigation tests from backend with `./venv/Scripts/python.exe -m unittest test_navigation test_road` and from frontend with `node --experimental-strip-types --test scripts/navigation.test.mjs`.

@@ -13,6 +13,7 @@ type Summary = {
   enabled:boolean;
 };
 type InboxState = Summary & {
+  point?: Fix;
   unread:number; ready:boolean; offline:boolean; checked:boolean; accuracy:number|null;
   refresh:()=>void; mark:(ids:string[])=>Promise<void>;
 };
@@ -67,7 +68,7 @@ export function InboxProvider({children}:{children:ReactNode}) {
     } catch (error) { failure(error); }
   }
   const waiting = status === "checking";
-  return <Inbox.Provider value={{...summary, ready, checked, offline, refresh, mark,
+  return <Inbox.Provider value={{...summary, point: ready ? point : undefined, ready, checked, offline, refresh, mark,
     accuracy:point?.accuracy ?? null, unread:summary.items.filter(item=>!item.is_read).length}}>
     <View style={{flex:1}} pointerEvents={ready ? "auto":"none"} aria-hidden={!ready}>
       {children}
@@ -76,7 +77,7 @@ export function InboxProvider({children}:{children:ReactNode}) {
       <View style={s.icon}><Ionicons name="location-outline" size={34} color="#78e2f5"/></View>
       <Text style={s.title}>{waiting ? "Checking your location…" : status === "permission" ?
         "Allow location to continue" : "Turn on location to continue"}</Text>
-      <Text style={s.copy}>RoadNexus checks for reported hazards within 500 m while the app is open. Your position is sent to the server for matching and isn’t saved as a travel history.</Text>
+      <Text style={s.copy}>While the app is open, RoadNexus sends your location to the server for hazard alerts. Peer radar automatically shares your approximate direction and distance with nearby users.</Text>
       {waiting ? <ActivityIndicator color={C.cyan}/> : <>
         <Text style={s.copy}>{Platform.OS === "web" ?
           "Allow location in your browser’s site settings and turn on Windows or device location. Open the site on localhost or HTTPS." :

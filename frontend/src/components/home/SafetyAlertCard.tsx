@@ -2,15 +2,17 @@ import { Pressable, View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { COLORS } from "@/constants/colors";
+import { usePreferences } from "@/services/preferences";
 import { useInbox } from "@/services/inbox";
 
 export default function SafetyAlertCard() {
   const { nearby, offline, checked, enabled, accuracy, refresh } = useInbox();
+  const {data:{hazardDistance}} = usePreferences();
   const first = nearby[0];
   const tint = first || offline ? "#ffbf65" : "#77dbf4";
   const title = offline ? "Alerts unavailable · Tap to retry" : !checked ? "Checking nearby reports…"
     : !enabled ? "Road hazard alerts are off" : first ? first.title+" · ~"+first.metres+" m"
-    : "No active reports within 500 m";
+    : "No active reports within "+hazardDistance+" m";
   return (
     <Pressable accessibilityRole="button" style={styles.card} onPress={()=>{
       if (offline) refresh();
@@ -27,7 +29,7 @@ export default function SafetyAlertCard() {
             (first ? first.status+" · "+nearby.length+" nearby" : "Checking every 12 seconds") +
             (accuracy!=null ? " · Location ±"+Math.round(accuracy)+" m" : "")}
         </Text>
-        {accuracy!=null && accuracy>500 && <Text style={{color:"#ffc56a",fontSize:12}}>Location estimate is wider than the alert radius.</Text>}
+        {accuracy!=null && accuracy>hazardDistance && <Text style={{color:"#ffc56a",fontSize:12}}>Location estimate is wider than the alert radius.</Text>}
       </View>
       <Ionicons name="chevron-forward" color={tint} size={18}/>
     </Pressable>
