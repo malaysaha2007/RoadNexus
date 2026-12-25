@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { useEffect, useRef, useState } from "react";
 import { AppState, Platform, Pressable, Text, View, StyleSheet } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
@@ -7,7 +8,6 @@ import * as Location from "expo-location";
 import { usePreferences } from "@/services/preferences";
 import { api } from "@/services/api";
 import type { Draft } from "@/services/drafts";
-import { COLORS } from "@/constants/colors";
 
 export async function addressFor(latitude: number, longitude: number) {
   if (Platform.OS === "web") return "";
@@ -25,6 +25,8 @@ function cleanup(uri?: string) {
 }
 
 export default function RoadCamera({ onDraft, onStop }: {onDraft: (d: Draft) => void; onStop: () => void}) {
+  const COLORS = useColors();
+  const styles = useStyles();
   const {data:prefs} = usePreferences();
   const automatic = prefs.aiDetection && prefs.autoCapture;
   const [permission, ask] = useCameraPermissions();
@@ -96,7 +98,7 @@ export default function RoadCamera({ onDraft, onStop }: {onDraft: (d: Draft) => 
   return <View style={styles.box}>
     <Text style={styles.title}>Road scan</Text>
     <Text style={styles.copy}>Use only while safely parked or as a passenger. Frames and GPS go to your RoadNexus server. A match saves a private draft. No automatic submission.</Text>
-    {!!error ? <Text style={{color: "#ffb891"}}>{error}</Text> : enabled ? <>
+    {!!error ? <Text style={{color: COLORS.orange}}>{error}</Text> : enabled ? <>
       <CameraView style={{height: 320}} ref={camera} facing="back" onCameraReady={() => setReady(true)}
         onMountError={() => setError("Camera unavailable. Close other camera apps and retry.")} />
       <Text style={styles.copy}>{status}</Text>
@@ -107,10 +109,10 @@ export default function RoadCamera({ onDraft, onStop }: {onDraft: (d: Draft) => 
     <Pressable onPress={onStop} style={{padding:12}}><Text style={styles.action}>{enabled ? "Stop scan" : "Back to report"}</Text></Pressable>
   </View>;
 }
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   box: {gap:14, backgroundColor:COLORS.surface, padding:16, borderRadius:20},
-  title: {fontSize:20,fontWeight:"700",color:COLORS.white},
-  copy: {color:"#c1d2ea",lineHeight:21},
+  title: {fontSize:20,fontWeight:"700",color:COLORS.text},
+  copy: {color:COLORS.textSecondary,lineHeight:21},
   button: {backgroundColor:COLORS.primaryDark,borderRadius:14,padding:15},
-  action: {color:COLORS.white,fontWeight:"700",textAlign:"center"},
-});
+  action: {color:COLORS.text,fontWeight:"700",textAlign:"center"},
+}));

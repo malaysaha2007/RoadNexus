@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import {
   View,
   Text,
@@ -11,7 +12,6 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 
-import { COLORS } from "../../constants/colors";
 
 interface Props {
   mediaUris: string[];
@@ -22,6 +22,8 @@ export default function MediaUploadCard({
   mediaUris,
   onMediaChange,
 }: Props) {
+  const COLORS = useColors();
+  const styles = useStyles();
   const pickMedia = async () => {
     try {
       const permission =
@@ -113,7 +115,7 @@ export default function MediaUploadCard({
                 <Ionicons
                   name="close"
                   size={14}
-                  color={COLORS.white}
+                  color={COLORS.onSolid}
                 />
               </Pressable>
             </View>
@@ -128,7 +130,7 @@ export default function MediaUploadCard({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   container: {
     backgroundColor: COLORS.surface,
     borderRadius: 17,
@@ -154,7 +156,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   uploadTitle: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 13,
     fontWeight: "700",
   },
@@ -198,4 +200,4 @@ const styles = StyleSheet.create({
     marginTop: 13,
     textAlign: "center",
   },
-});
+}));

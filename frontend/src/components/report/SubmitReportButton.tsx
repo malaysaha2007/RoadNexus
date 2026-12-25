@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import {
   Pressable,
   Text,
@@ -7,7 +8,6 @@ import {
 
 import { Ionicons } from "@expo/vector-icons";
 
-import { COLORS } from "../../constants/colors";
 
 interface Props {
   onPress: () => void;
@@ -20,6 +20,8 @@ export default function SubmitReportButton({
   loading = false,
   disabled = false,
 }: Props) {
+  const COLORS = useColors();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -30,13 +32,13 @@ export default function SubmitReportButton({
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={COLORS.white} />
+        <ActivityIndicator color={COLORS.text} />
       ) : (
         <>
           <Ionicons
             name="send"
             size={17}
-            color={COLORS.white}
+            color={COLORS.text}
           />
 
           <Text style={styles.text}>
@@ -46,7 +48,7 @@ export default function SubmitReportButton({
           <Ionicons
             name="arrow-forward"
             size={17}
-            color={COLORS.white}
+            color={COLORS.text}
           />
         </>
       )}
@@ -54,7 +56,7 @@ export default function SubmitReportButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   button: {
     height: 54,
     backgroundColor: COLORS.primary,
@@ -70,8 +72,8 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   text: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 14,
     fontWeight: "800",
   },
-});
+}));

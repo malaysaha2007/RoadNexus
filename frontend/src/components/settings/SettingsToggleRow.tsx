@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import React from "react";
 import {
   StyleSheet,
@@ -7,7 +8,6 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
-import { COLORS } from "../../constants/colors";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -26,6 +26,8 @@ export default function SettingsToggleRow({
   value,
   onValueChange,
 }: Props) {
+  const COLORS = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       <View style={styles.iconContainer}>
@@ -41,17 +43,17 @@ export default function SettingsToggleRow({
         value={value}
         onValueChange={onValueChange}
         trackColor={{
-          false: "#34445E",
+          false: COLORS.surfaceLight,
           true: COLORS.primary,
         }}
-        thumbColor={value ? COLORS.white : "#CBD5E1"}
-        ios_backgroundColor="#34445E"
+        thumbColor={value ? COLORS.text : COLORS.textSecondary}
+        ios_backgroundColor={COLORS.surfaceLight}
       />
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   row: {
     minHeight: 76,
     flexDirection: "row",
@@ -65,7 +67,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 13,
-    backgroundColor: "#172D4B",
+    backgroundColor: COLORS.surfaceLight,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 13,
@@ -75,7 +77,7 @@ const styles = StyleSheet.create({
     paddingRight: 8,
   },
   title: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 14,
     fontWeight: "600",
   },
@@ -85,4 +87,4 @@ const styles = StyleSheet.create({
     marginTop: 4,
     lineHeight: 16,
   },
-});
+}));

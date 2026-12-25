@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { useState } from "react";
 import {
   View,
@@ -9,7 +10,6 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as Location from "expo-location";
-import { COLORS } from "../../constants/colors";
 import { ReportLocation } from "../../types/report";
 
 export type LocationCaptureMetadata = {
@@ -28,6 +28,8 @@ export default function LocationCard({
   onLocationChange,
   onCaptureMetadataChange,
 }: Props) {
+  const COLORS = useColors();
+  const styles = useStyles();
   const [loading, setLoading] = useState(false);
 
   const detectLocation = async () => {
@@ -79,9 +81,9 @@ export default function LocationCard({
       ) : null}
 
       <Pressable style={({ pressed }) => [styles.button, pressed && styles.pressed]} onPress={() => void detectLocation()} disabled={loading}>
-        {loading ? <ActivityIndicator color={COLORS.white} /> : (
+        {loading ? <ActivityIndicator color={COLORS.text} /> : (
           <>
-            <Ionicons name="navigate-outline" size={17} color={COLORS.white} />
+            <Ionicons name="navigate-outline" size={17} color={COLORS.text} />
             <Text style={styles.buttonText}>{location ? "Refresh Location" : "Detect My Location"}</Text>
           </>
         )}
@@ -90,15 +92,15 @@ export default function LocationCard({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   container: { backgroundColor: COLORS.surface, borderRadius: 17, borderWidth: 1, borderColor: COLORS.border, padding: 15 },
   topRow: { flexDirection: "row", alignItems: "center" },
   iconBox: { width: 42, height: 42, borderRadius: 13, backgroundColor: COLORS.surfaceLight, alignItems: "center", justifyContent: "center" },
   info: { flex: 1, marginLeft: 11 },
-  title: { color: COLORS.white, fontWeight: "700", fontSize: 13 },
+  title: { color: COLORS.text, fontWeight: "700", fontSize: 13 },
   subtitle: { color: COLORS.textSecondary, fontSize: 10, marginTop: 4 },
   status: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: COLORS.surfaceLight, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 20 },
-  activeStatus: { backgroundColor: "#123B32" },
+  activeStatus: { backgroundColor: COLORS.successSurface },
   dot: { width: 6, height: 6, borderRadius: 5, backgroundColor: COLORS.orange },
   activeDot: { backgroundColor: COLORS.green },
   statusText: { fontSize: 9, color: COLORS.orange, fontWeight: "600" },
@@ -106,6 +108,6 @@ const styles = StyleSheet.create({
   coordinates: { backgroundColor: COLORS.surfaceLight, borderRadius: 10, padding: 10, marginTop: 13, gap: 5 },
   coordinateText: { color: COLORS.textSecondary, fontSize: 11 },
   button: { marginTop: 14, height: 43, backgroundColor: COLORS.primary, borderRadius: 11, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 },
-  buttonText: { color: COLORS.white, fontSize: 12, fontWeight: "700" },
+  buttonText: { color: COLORS.text, fontSize: 12, fontWeight: "700" },
   pressed: { opacity: 0.78 },
-});
+}));

@@ -1,3 +1,4 @@
+import { useColors } from "@/services/appTheme";
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,7 +9,7 @@ import { AccountRedirect, api, sendCode, signIn } from "../../services/api";
 import { initialProfile, type Profile, suggestedName, validEmail, validateStep } from "../../types/profile";
 import ProfileFields, { EmailField } from "./ProfileFields";
 import RoadHeader from "./RoadHeader";
-import { Field, LinkButton, s } from "./FormUI";
+import { Field, LinkButton, useFormStyles } from "./FormUI";
 
 const sections = [
   ["Your details", "Check the name suggested from your email and edit it if needed."],
@@ -21,6 +22,8 @@ type Mode = "signin" | "signup";
 type Props = { initial?: Profile; onSaved?: (profile: Profile) => void; onCancel?: () => void };
 
 export default function AccountGate({initial, onSaved, onCancel}:Props) {
+  const COLORS = useColors();
+  const s = useFormStyles();
   const editing = !!onSaved;
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [mode, setMode] = useState<Mode>(editing ? "signup" : "signin");
@@ -128,8 +131,8 @@ export default function AccountGate({initial, onSaved, onCancel}:Props) {
               {(["signin","signup"] as const).map(tab=>
                 <Pressable key={tab} accessibilityRole="tab" accessibilityState={{selected:tab===mode}}
                   onPress={()=>{if (mode!==tab) switchMode(tab);}}
-                  style={[s.tab,mode===tab && {backgroundColor:"#233b5f"}]}>
-                  <Text style={[s.label, {color:mode===tab?"#fff":"#a8bddb"}]}>{tab==="signin"?"Sign in":"Create account"}</Text>
+                  style={[s.tab,mode===tab && {backgroundColor:COLORS.surfaceLight}]}>
+                  <Text style={[s.label, {color:mode===tab?COLORS.text:COLORS.textSecondary}]}>{tab==="signin"?"Sign in":"Create account"}</Text>
                 </Pressable>)}
             </View>}
             {!!notice && <Text accessibilityRole="alert" style={s.alert}>{notice}</Text>}
@@ -139,7 +142,7 @@ export default function AccountGate({initial, onSaved, onCancel}:Props) {
                 <Text style={s.copy}>{step+1} / 4</Text>
               </View>
               <View style={s.row}>{sections.map(([name],i)=>
-                <View key={name} style={{height:4,borderRadius:3,flex:1,backgroundColor:i<=step?"#72e7e1":"#2a3e5d"}}/>)}</View>
+                <View key={name} style={{height:4,borderRadius:3,flex:1,backgroundColor:i<=step?COLORS.cyan:COLORS.surfaceLight}}/>)}</View>
             </>}
             <View style={{gap:6}}>
               <Text style={s.title}>{sent?"Check your inbox":signup?sections[step][0]:"Welcome back"}</Text>
@@ -153,7 +156,7 @@ export default function AccountGate({initial, onSaved, onCancel}:Props) {
               :signup ? <ProfileFields profile={profile} step={step} editing={editing} same={same} run={run}
                 toggleSame={()=>setSame(!same)} update={update}/>
               : <EmailField value={email} change={value=>update({email:value,name:suggestedName(value)})}/>}
-            {signup && !editing && !sent && step===0 && <View style={{gap:5,padding:14,borderRadius:14,backgroundColor:"#102942"}}>
+            {signup && !editing && !sent && step===0 && <View style={{gap:5,padding:14,borderRadius:14,backgroundColor:COLORS.surfaceLight}}>
               <Text style={s.label}>App permissions</Text>
               <Text style={s.copy}>Location is required. While the app is open, RoadNexus sends your location to the server for hazard alerts. Peer radar automatically shares your approximate direction and distance with nearby users.</Text>
               <Text style={s.copy}>Camera for scanning and photo access for attachments are optional. Notifications appear in the app.</Text>
@@ -166,12 +169,12 @@ export default function AccountGate({initial, onSaved, onCancel}:Props) {
             <View style={s.row}>
               {signup && !sent && step>0 && <Pressable accessibilityRole="button" accessibilityLabel="Previous step" onPress={()=>{
                 setStep(step-1); setError(""); top();
-              }} style={s.chip}><Ionicons name="arrow-back" size={22} color="#fff"/></Pressable>}
+              }} style={s.chip}><Ionicons name="arrow-back" size={22} color={COLORS.text}/></Pressable>}
               <Pressable accessibilityRole="button" disabled={busy} onPress={()=>run(submit)}
                 style={({pressed})=>[s.action,{flex:1,opacity:pressed?0.8:1}]}>
-                {busy ? <ActivityIndicator color="#071730"/> : <>
+                {busy ? <ActivityIndicator color={COLORS.onAccent}/> : <>
                   <Text style={s.actionText}>{action}</Text>
-                  <Ionicons name="arrow-forward" size={19} color="#071730"/>
+                  <Ionicons name="arrow-forward" size={19} color={COLORS.onAccent}/>
                 </>}
               </Pressable>
             </View>
@@ -182,7 +185,7 @@ export default function AccountGate({initial, onSaved, onCancel}:Props) {
             </View>}
             {onCancel && <LinkButton title="Cancel changes" onPress={onCancel} disabled={busy}/>}
             {!sent && !signup && <View style={[s.row,{justifyContent:"center"}]}>
-              <Ionicons name="lock-closed-outline" size={14} color="#afc0db"/>
+              <Ionicons name="lock-closed-outline" size={14} color={COLORS.textSecondary}/>
               <Text style={[s.copy,{fontSize:12}]}>Password-free sign-in</Text>
             </View>}
           </View>

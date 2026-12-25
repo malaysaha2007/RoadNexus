@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import React from "react";
 import {
   Pressable,
@@ -7,7 +8,6 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { ComponentProps } from "react";
-import { COLORS } from "../../constants/colors";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -24,6 +24,8 @@ export default function SettingsRow({
   subtitle,
   onPress,
 }: Props) {
+  const COLORS = useColors();
+  const styles = useStyles();
   return (
     <Pressable
       onPress={onPress}
@@ -52,7 +54,7 @@ export default function SettingsRow({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   row: {
     minHeight: 70,
     flexDirection: "row",
@@ -69,7 +71,7 @@ const styles = StyleSheet.create({
     width: 40,
     height: 40,
     borderRadius: 13,
-    backgroundColor: "#172D4B",
+    backgroundColor: COLORS.surfaceLight,
     alignItems: "center",
     justifyContent: "center",
     marginRight: 13,
@@ -78,7 +80,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 14,
     fontWeight: "600",
   },
@@ -87,4 +89,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 4,
   },
-});
+}));

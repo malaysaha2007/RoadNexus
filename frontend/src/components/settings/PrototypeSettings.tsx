@@ -1,12 +1,14 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { useCallback, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { Pressable, Text, View, StyleSheet } from "react-native";
 import { api, failure, useRecord } from "@/services/api";
-import { COLORS } from "@/constants/colors";
 import SettingsSection from "./SettingsSection";
 
 type Device = { prototype_id: string; created_at: string };
 export default function PrototypeSettings() {
+  const COLORS = useColors();
+  const s = useStyles();
   const {data, error, retry} = useRecord<Device[]>("/prototypes");
   const [token, setToken] = useState("");
   const [busy, setBusy] = useState(false);
@@ -38,7 +40,7 @@ export default function PrototypeSettings() {
         </View>)}
       {token ? <>
         <Text style={s.text}>Copy this private token to your Pi now. It is shown only once.</Text>
-        <Text selectable style={{color:COLORS.white}}>{token}</Text>
+        <Text selectable style={{color:COLORS.text}}>{token}</Text>
         <Pressable onPress={()=>setToken("")}><Text style={s.action}>Hide token</Text></Pressable>
       </> : <Pressable disabled={busy} onPress={()=>change("new")}>
         <Text style={s.action}>{confirm==="new" ? "Create a private camera token" : "Pair a camera"}</Text>
@@ -47,7 +49,7 @@ export default function PrototypeSettings() {
     </View>
   </SettingsSection>;
 }
-const s=StyleSheet.create({
-  text:{color:"#bdcce1",lineHeight:20},
-  action:{fontWeight:"600",color:"#73deee",paddingVertical:12},
-});
+const useStyles=themedStyles(COLORS => StyleSheet.create({
+  text:{color:COLORS.textSecondary,lineHeight:20},
+  action:{fontWeight:"600",color:COLORS.cyan,paddingVertical:12},
+}));

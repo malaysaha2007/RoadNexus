@@ -1,25 +1,28 @@
+import { themedStyles, useColors } from "@/services/appTheme";
+import { formatRange } from "@/services/range";
 import { Pressable, View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { COLORS } from "@/constants/colors";
 import { usePreferences } from "@/services/preferences";
 import { useInbox } from "@/services/inbox";
 
 export default function SafetyAlertCard() {
+  const COLORS = useColors();
+  const styles = useStyles();
   const { nearby, offline, checked, enabled, accuracy, refresh } = useInbox();
-  const {data:{hazardDistance}} = usePreferences();
+  const {data:{hazardDistance,units}} = usePreferences();
   const first = nearby[0];
-  const tint = first || offline ? "#ffbf65" : "#77dbf4";
+  const tint = first || offline ? COLORS.orange : COLORS.cyan;
   const title = offline ? "Alerts unavailable · Tap to retry" : !checked ? "Checking nearby reports…"
-    : !enabled ? "Road hazard alerts are off" : first ? first.title+" · ~"+first.metres+" m"
-    : "No active reports within "+hazardDistance+" m";
+    : !enabled ? "Road hazard alerts are off" : first ? first.title+" · ~"+formatRange(first.metres,units)
+    : "No active reports within "+formatRange(hazardDistance,units);
   return (
     <Pressable accessibilityRole="button" style={styles.card} onPress={()=>{
       if (offline) refresh();
       else if (!enabled) router.push("/settings");
       else router.push("/notifications");
     }}>
-      <View style={[styles.icon,{backgroundColor:first?"#372c20":"#143450"}]}>
+      <View style={[styles.icon,{backgroundColor:first?COLORS.successSurface:COLORS.tint}]}>
         <Ionicons name={first?"warning-outline":"locate-outline"} size={25} color={tint}/>
       </View>
       <View style={styles.content}>
@@ -29,14 +32,14 @@ export default function SafetyAlertCard() {
             (first ? first.status+" · "+nearby.length+" nearby" : "Checking every 12 seconds") +
             (accuracy!=null ? " · Location ±"+Math.round(accuracy)+" m" : "")}
         </Text>
-        {accuracy!=null && accuracy>hazardDistance && <Text style={{color:"#ffc56a",fontSize:12}}>Location estimate is wider than the alert radius.</Text>}
+        {accuracy!=null && accuracy>hazardDistance && <Text style={{color:COLORS.orange,fontSize:12}}>Location estimate is wider than the alert radius.</Text>}
       </View>
       <Ionicons name="chevron-forward" color={tint} size={18}/>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
@@ -52,7 +55,7 @@ const styles = StyleSheet.create({
     height: 46,
     width: 46,
     borderRadius: 14,
-    backgroundColor: "#15372F",
+    backgroundColor: COLORS.successSurface,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -60,7 +63,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 14,
     fontWeight: "700",
   },
@@ -76,4 +79,4 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     backgroundColor: COLORS.green,
   },
-});
+}));

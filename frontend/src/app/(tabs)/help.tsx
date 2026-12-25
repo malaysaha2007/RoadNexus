@@ -1,3 +1,5 @@
+import { themedStyles, useColors } from "@/services/appTheme";
+import { usePreferences } from "@/services/preferences";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useMemo, useState } from "react";
@@ -14,7 +16,6 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { COLORS as C } from "@/constants/colors";
 import { HELP_CATEGORIES } from "@/constants/helpData";
 import type { HelpCategoryId } from "@/types/help";
 import type { ReportLocation } from "@/types/report";
@@ -46,7 +47,6 @@ type HelpHistoryItem = {
   longitude: number;
 };
 
-type HelpPreferences = { sosMessage?: string };
 type HistoryFilter = "all" | "roadside" | "medical" | "fire" | "safety" | "other";
 type QuickContact = { name: string; phone: string };
 
@@ -123,6 +123,8 @@ function displayPhone(value: string) {
 }
 
 export default function HelpScreen() {
+  const C = useColors();
+  const styles = useStyles();
   const [selectedCategory, setSelectedCategory] = useState<HelpCategoryId | null>(null);
   const [selectedDetails, setSelectedDetails] = useState<string[]>([]);
   const [description, setDescription] = useState("");
@@ -132,13 +134,15 @@ export default function HelpScreen() {
   const [point, setPoint] = useState<ReportLocation | null>(null);
   const [pointCapturedAt, setPointCapturedAt] = useState<string | null>(null);
   const [pointAccuracy, setPointAccuracy] = useState<number | null>(null);
-  const [shareOptions, setShareOptions] = useState<HelpShareOptions>({
-    includePreciseLocation: true,
+  const {data:preferences,status:prefStatus} = usePreferences();
+  const [customShare, setShareOptions] = useState<HelpShareOptions>();
+  const shareOptions = customShare ?? {
+    includePreciseLocation: (prefStatus==="ready" || prefStatus==="saving") && preferences.sosLocation,
     includeLandmark: true,
     includeDescription: true,
     includeVehicleDetails: false,
     includeRegistration: false,
-  });
+  };
   const [receipt, setReceipt] = useState<HelpReceipt | null>(null);
   const [showCallConfirmation, setShowCallConfirmation] = useState(false);
   const [emergencyCallError, setEmergencyCallError] = useState("");
@@ -152,7 +156,7 @@ export default function HelpScreen() {
   const { data: history, error: historyError, loading: historyLoading, retry: refreshHistory } =
     useRecord<HelpHistoryItem[]>("/help/history");
   const { data: profile, error: profileError, loading: profileLoading, retry: refreshProfile } = useRecord<StoredProfile | null>("/profile");
-  const { data: preferences } = useRecord<HelpPreferences>("/settings");
+
 
   const trustedContacts = useMemo(() => {
     return (profile?.contacts ?? [])
@@ -322,7 +326,7 @@ export default function HelpScreen() {
       >
         <View style={styles.headerRow}>
           <View style={styles.headerIcon}>
-            <Ionicons name="hand-left-outline" size={26} color={C.white} />
+            <Ionicons name="hand-left-outline" size={26} color={C.text} />
           </View>
           <View style={styles.headerTextWrap}>
             <Text style={styles.eyebrow}>ROADNEXUS / ASSISTANCE</Text>
@@ -341,7 +345,7 @@ export default function HelpScreen() {
         <View style={styles.emergencyCard}>
           <View style={styles.emergencyTopRow}>
             <View style={styles.emergencyIcon}>
-              <Ionicons name="call-outline" size={23} color={C.white} />
+              <Ionicons name="call-outline" size={23} color={C.onSolid} />
             </View>
             <View style={styles.emergencyCopy}>
               <Text style={styles.emergencyEyebrow}>INDIA EMERGENCY HELPLINE</Text>
@@ -362,7 +366,7 @@ export default function HelpScreen() {
                   <Text style={styles.cancelCallText}>Cancel</Text>
                 </Pressable>
                 <Pressable accessibilityRole="button" onPress={() => void openEmergencyDialer()} style={({ pressed }) => [styles.confirmCallButton, pressed && styles.pressed]}>
-                  <Ionicons name="call" size={16} color={C.white} />
+                  <Ionicons name="call" size={16} color={C.onSolid} />
                   <Text style={styles.confirmCallText}>Open phone dialer</Text>
                 </Pressable>
               </View>
@@ -373,9 +377,9 @@ export default function HelpScreen() {
               onPress={() => { setEmergencyCallError(""); setShowCallConfirmation(true); }}
               style={({ pressed }) => [styles.callButton, pressed && styles.pressed]}
             >
-              <Ionicons name="call-outline" size={18} color={C.white} />
+              <Ionicons name="call-outline" size={18} color={C.onSolid} />
               <Text style={styles.callButtonText}>Call emergency number 112</Text>
-              <Ionicons name="arrow-forward" size={17} color={C.white} />
+              <Ionicons name="arrow-forward" size={17} color={C.onSolid} />
             </Pressable>
           )}
           {emergencyCallError ? <Text style={styles.callError}>{emergencyCallError}</Text> : null}
@@ -450,7 +454,7 @@ export default function HelpScreen() {
                       <Text style={styles.cancelCallText}>Cancel</Text>
                     </Pressable>
                     <Pressable accessibilityRole="button" onPress={() => void openContactDialer()} style={({ pressed }) => [styles.confirmCallButton, pressed && styles.pressed]}>
-                      <Ionicons name="call" size={15} color={C.white} />
+                      <Ionicons name="call" size={15} color={C.onSolid} />
                       <Text style={styles.confirmCallText}>Continue</Text>
                     </Pressable>
                   </View>
@@ -572,7 +576,7 @@ export default function HelpScreen() {
                 value={description}
                 onChangeText={setDescription}
                 placeholder="What happened? Is anyone injured? What support is needed?"
-                placeholderTextColor="#71839C"
+                placeholderTextColor={C.textSecondary}
                 style={[styles.textInput, styles.descriptionInput]}
                 multiline
                 maxLength={1000}
@@ -586,7 +590,7 @@ export default function HelpScreen() {
                 value={landmark}
                 onChangeText={setLandmark}
                 placeholder="e.g. NH-48 near the next exit or a recognisable junction"
-                placeholderTextColor="#71839C"
+                placeholderTextColor={C.textSecondary}
                 style={styles.textInput}
                 maxLength={120}
                 returnKeyType="done"
@@ -630,9 +634,9 @@ export default function HelpScreen() {
               onPress={() => void submitRequest()}
               style={({ pressed }) => [styles.submitButton, (pressed || isSaving) && styles.pressed, isSaving && styles.submitButtonDisabled]}
             >
-              {isSaving ? <ActivityIndicator color={C.white} /> : <Ionicons name="hand-left-outline" size={20} color={C.white} />}
+              {isSaving ? <ActivityIndicator color={C.text} /> : <Ionicons name="hand-left-outline" size={20} color={C.text} />}
               <Text style={styles.submitButtonText}>{isSaving ? "Saving request…" : "Save assistance request"}</Text>
-              {!isSaving ? <Ionicons name="arrow-forward" size={19} color={C.white} /> : null}
+              {!isSaving ? <Ionicons name="arrow-forward" size={19} color={C.text} /> : null}
             </Pressable>
             <Text style={styles.submitFootnote}>Saving creates a private account activity record. It does not contact emergency services or roadside providers.</Text>
             <SharePrivacyCard value={shareOptions} onChange={setShareOptions} />
@@ -688,7 +692,7 @@ export default function HelpScreen() {
                   value={historySearch}
                   onChangeText={setHistorySearch}
                   placeholder="Search requests or reference ID"
-                  placeholderTextColor="#71839C"
+                  placeholderTextColor={C.textSecondary}
                   style={styles.historySearchInput}
                   returnKeyType="search"
                   accessibilityLabel="Search help requests"
@@ -758,6 +762,7 @@ export default function HelpScreen() {
 }
 
 function SectionHeading({ number, title, subtitle }: { number: string; title: string; subtitle: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.sectionHeading}>
       <View style={styles.stepNumber}><Text style={styles.stepNumberText}>{number}</Text></View>
@@ -770,6 +775,7 @@ function SectionHeading({ number, title, subtitle }: { number: string; title: st
 }
 
 function PreviewRow({ label, value }: { label: string; value: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.previewRow}>
       <Text style={styles.previewRowLabel}>{label}</Text>
@@ -778,45 +784,45 @@ function PreviewRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(C => StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.background },
   scrollContent: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 38 },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   headerIcon: { width: 54, height: 54, borderRadius: 17, backgroundColor: C.primary, alignItems: "center", justifyContent: "center" },
   headerTextWrap: { flex: 1, minWidth: 0 },
   eyebrow: { color: C.cyan, fontSize: 9, fontWeight: "800", letterSpacing: 1.4 },
-  pageTitle: { color: C.white, fontSize: 27, fontWeight: "900", marginTop: 3 },
-  accountBadge: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "#103447", paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 },
+  pageTitle: { color: C.text, fontSize: 27, fontWeight: "900", marginTop: 3 },
+  accountBadge: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: C.tint, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 10 },
   accountDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.cyan },
   accountBadgeText: { color: C.cyan, fontSize: 9, fontWeight: "900", letterSpacing: 0.5 },
   pageSubtitle: { color: C.textSecondary, fontSize: 14, lineHeight: 22, marginTop: 18, marginBottom: 18 },
-  emergencyCard: { backgroundColor: "#321D27", borderColor: "#74404A", borderWidth: 1, borderRadius: 20, padding: 16, marginBottom: 15 },
+  emergencyCard: { backgroundColor: C.dangerSurface, borderColor: C.border, borderWidth: 1, borderRadius: 20, padding: 16, marginBottom: 15 },
   emergencyTopRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   emergencyIcon: { width: 48, height: 48, borderRadius: 14, backgroundColor: "#7F2938", alignItems: "center", justifyContent: "center" },
   emergencyCopy: { flex: 1, minWidth: 0 },
-  emergencyEyebrow: { color: "#F4A9B2", fontSize: 8, fontWeight: "900", letterSpacing: 1 },
-  emergencyTitle: { color: C.white, fontSize: 15, fontWeight: "800", marginTop: 3 },
-  emergencyNumber: { color: "#FCA5A5", fontSize: 29, lineHeight: 34, fontWeight: "900", marginTop: 2 },
-  emergencyDescription: { color: "#E7BCC1", fontSize: 11, lineHeight: 17, marginTop: 3 },
+  emergencyEyebrow: { color: C.red, fontSize: 8, fontWeight: "900", letterSpacing: 1 },
+  emergencyTitle: { color: C.text, fontSize: 15, fontWeight: "800", marginTop: 3 },
+  emergencyNumber: { color: C.red, fontSize: 29, lineHeight: 34, fontWeight: "900", marginTop: 2 },
+  emergencyDescription: { color: C.red, fontSize: 11, lineHeight: 17, marginTop: 3 },
   callButton: { minHeight: 49, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, backgroundColor: "#B83245", borderRadius: 13, marginTop: 15, paddingHorizontal: 12 },
-  callButtonText: { color: C.white, fontSize: 13, fontWeight: "800", flex: 1, textAlign: "center" },
-  callConfirmation: { backgroundColor: "#241820", borderRadius: 13, padding: 12, marginTop: 14 },
-  callConfirmationText: { color: "#F3D7DA", fontSize: 11, lineHeight: 17 },
+  callButtonText: { color: C.onSolid, fontSize: 13, fontWeight: "800", flex: 1, textAlign: "center" },
+  callConfirmation: { backgroundColor: C.background, borderRadius: 13, padding: 12, marginTop: 14 },
+  callConfirmationText: { color: C.text, fontSize: 11, lineHeight: 17 },
   confirmationActions: { flexDirection: "row", gap: 9, marginTop: 12 },
-  cancelCallButton: { minHeight: 42, flex: 1, borderWidth: 1, borderColor: "#9D6570", borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  cancelCallText: { color: "#F3D7DA", fontSize: 11, fontWeight: "800" },
+  cancelCallButton: { minHeight: 42, flex: 1, borderWidth: 1, borderColor: C.red, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  cancelCallText: { color: C.text, fontSize: 11, fontWeight: "800" },
   confirmCallButton: { minHeight: 42, flex: 1.5, flexDirection: "row", gap: 7, backgroundColor: "#B83245", borderRadius: 10, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
-  confirmCallText: { color: C.white, fontSize: 11, fontWeight: "800" },
-  emergencyFootnote: { color: "#D1AAB0", fontSize: 9, lineHeight: 14, marginTop: 11 },
-  callError: { color: "#FCA5A5", fontSize: 10, lineHeight: 15, marginTop: 9 },
-  criticalNotice: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: "#102B3D", borderColor: "#1B5367", borderWidth: 1, borderRadius: 15, padding: 14, marginBottom: 24 },
+  confirmCallText: { color: C.onSolid, fontSize: 11, fontWeight: "800" },
+  emergencyFootnote: { color: C.red, fontSize: 9, lineHeight: 14, marginTop: 11 },
+  callError: { color: C.red, fontSize: 10, lineHeight: 15, marginTop: 9 },
+  criticalNotice: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: C.tint, borderColor: C.border, borderWidth: 1, borderRadius: 15, padding: 14, marginBottom: 24 },
   criticalNoticeCopy: { flex: 1, gap: 4 },
-  criticalNoticeTitle: { color: C.white, fontSize: 12, fontWeight: "800" },
-  criticalNoticeText: { color: "#C2D6E4", fontSize: 10, lineHeight: 16 },
+  criticalNoticeTitle: { color: C.text, fontSize: 12, fontWeight: "800" },
+  criticalNoticeText: { color: C.textSecondary, fontSize: 10, lineHeight: 16 },
   contactsSection: { marginBottom: 25 },
   sectionTopLine: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 11 },
   sectionLead: { flex: 1, gap: 4 },
-  sectionTitle: { color: C.white, fontSize: 17, fontWeight: "900" },
+  sectionTitle: { color: C.text, fontSize: 17, fontWeight: "900" },
   contactSubtitle: { color: C.textSecondary, fontSize: 11, lineHeight: 16 },
   manageLink: { flexDirection: "row", alignItems: "center", gap: 3, paddingVertical: 7, paddingLeft: 8 },
   manageLinkText: { color: C.cyan, fontSize: 11, fontWeight: "800" },
@@ -824,49 +830,49 @@ const styles = StyleSheet.create({
   contactRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.border },
   contactAvatar: { width: 37, height: 37, borderRadius: 12, backgroundColor: C.surfaceLight, alignItems: "center", justifyContent: "center" },
   contactCopy: { flex: 1, minWidth: 0, gap: 3 },
-  contactName: { color: C.white, fontSize: 12, fontWeight: "800" },
+  contactName: { color: C.text, fontSize: 12, fontWeight: "800" },
   contactPhone: { color: C.textSecondary, fontSize: 10 },
-  contactCallButton: { minHeight: 34, flexDirection: "row", alignItems: "center", gap: 5, borderColor: "#1B5367", borderWidth: 1, borderRadius: 10, backgroundColor: "#103447", paddingHorizontal: 10 },
+  contactCallButton: { minHeight: 34, flexDirection: "row", alignItems: "center", gap: 5, borderColor: C.border, borderWidth: 1, borderRadius: 10, backgroundColor: C.tint, paddingHorizontal: 10 },
   contactCallText: { color: C.cyan, fontSize: 10, fontWeight: "800" },
   contactConfirm: { paddingVertical: 12, gap: 2 },
-  contactConfirmText: { color: C.white, fontSize: 11, fontWeight: "700" },
+  contactConfirmText: { color: C.text, fontSize: 11, fontWeight: "700" },
   noContactsCard: { flexDirection: "row", alignItems: "center", gap: 11, padding: 15, borderRadius: 15, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
   noContactsCopy: { flex: 1, gap: 4 },
-  noContactsTitle: { color: C.white, fontSize: 12, fontWeight: "800" },
+  noContactsTitle: { color: C.text, fontSize: 12, fontWeight: "800" },
   noContactsText: { color: C.textSecondary, fontSize: 10, lineHeight: 15 },
   contactFootnote: { color: C.textSecondary, fontSize: 9, lineHeight: 14, marginTop: 8 },
   sectionHeading: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 5, marginBottom: 15 },
-  stepNumber: { width: 43, height: 43, borderRadius: 13, backgroundColor: "#12364D", borderColor: "#1F5873", borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  stepNumber: { width: 43, height: 43, borderRadius: 13, backgroundColor: C.tint, borderColor: C.border, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   stepNumberText: { color: C.cyan, fontSize: 14, fontWeight: "900" },
   sectionHeadingCopy: { flex: 1, gap: 3 },
   sectionSubtitle: { color: C.textSecondary, fontSize: 11, marginTop: 4, lineHeight: 16 },
   optionList: { gap: 10, marginBottom: 16 },
   optionCard: { minHeight: 76, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: C.surface, borderColor: C.border, borderWidth: 1, borderRadius: 16, padding: 12 },
-  optionCardSelected: { borderColor: C.cyan, backgroundColor: "#10283D" },
+  optionCardSelected: { borderColor: C.cyan, backgroundColor: C.tint },
   optionIcon: { width: 44, height: 44, borderRadius: 13, backgroundColor: C.surfaceLight, alignItems: "center", justifyContent: "center" },
-  optionIconSelected: { backgroundColor: "#103D50" },
+  optionIconSelected: { backgroundColor: C.tint },
   optionCopy: { flex: 1, gap: 4 },
-  optionTitle: { color: C.white, fontSize: 13, fontWeight: "800" },
+  optionTitle: { color: C.text, fontSize: 13, fontWeight: "800" },
   optionTitleSelected: { color: C.cyan },
   optionSubtitle: { color: C.textSecondary, fontSize: 10, lineHeight: 15 },
-  radioOuter: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: "#60718A", alignItems: "center", justifyContent: "center" },
+  radioOuter: { width: 20, height: 20, borderRadius: 10, borderWidth: 1.5, borderColor: C.border, alignItems: "center", justifyContent: "center" },
   radioOuterSelected: { borderColor: C.cyan, backgroundColor: C.cyan },
-  guidanceCard: { backgroundColor: "#0E2C40", borderColor: "#1B5367", borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 22 },
+  guidanceCard: { backgroundColor: C.tint, borderColor: C.border, borderWidth: 1, borderRadius: 16, padding: 14, marginBottom: 22 },
   guidanceHeader: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
-  guidanceIcon: { width: 35, height: 35, borderRadius: 11, backgroundColor: "#143D54", alignItems: "center", justifyContent: "center" },
+  guidanceIcon: { width: 35, height: 35, borderRadius: 11, backgroundColor: C.tint, alignItems: "center", justifyContent: "center" },
   guidanceCopy: { flex: 1, gap: 4 },
-  guidanceTitle: { color: C.white, fontSize: 12, fontWeight: "900" },
-  guidanceText: { color: "#C4D7E4", fontSize: 10, lineHeight: 16 },
+  guidanceTitle: { color: C.text, fontSize: 12, fontWeight: "900" },
+  guidanceText: { color: C.textSecondary, fontSize: 10, lineHeight: 16 },
   quickDetailsLabel: { color: C.cyan, fontSize: 9, fontWeight: "900", letterSpacing: 0.8, marginTop: 14, marginBottom: 8 },
   quickDetailWrap: { flexDirection: "row", flexWrap: "wrap", gap: 7 },
   quickDetailChip: { minHeight: 31, flexDirection: "row", alignItems: "center", gap: 4, borderRadius: 20, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, paddingHorizontal: 10, paddingVertical: 6 },
-  quickDetailChipActive: { borderColor: C.cyan, backgroundColor: "#123B50" },
+  quickDetailChipActive: { borderColor: C.cyan, backgroundColor: C.tint },
   quickDetailText: { color: C.textSecondary, fontSize: 9, fontWeight: "700" },
   quickDetailTextActive: { color: C.cyan },
   guidanceFootnote: { color: C.textSecondary, fontSize: 9, lineHeight: 14, marginTop: 10 },
   inputCard: { backgroundColor: C.surface, borderColor: C.border, borderWidth: 1, borderRadius: 18, padding: 15, marginBottom: 17 },
   inputLabel: { color: C.cyan, fontSize: 10, fontWeight: "900", letterSpacing: 1 },
-  textInput: { color: C.white, backgroundColor: C.background, borderColor: C.border, borderWidth: 1, borderRadius: 13, paddingHorizontal: 13, paddingVertical: 12, fontSize: 13, marginTop: 10 },
+  textInput: { color: C.text, backgroundColor: C.background, borderColor: C.border, borderWidth: 1, borderRadius: 13, paddingHorizontal: 13, paddingVertical: 12, fontSize: 13, marginTop: 10 },
   descriptionInput: { minHeight: 108, lineHeight: 19 },
   characterCount: { color: C.textSecondary, fontSize: 10, textAlign: "right", marginTop: 6 },
   inputDivider: { height: 1, backgroundColor: C.border, marginVertical: 17 },
@@ -875,53 +881,53 @@ const styles = StyleSheet.create({
   locationFreshness: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6, paddingHorizontal: 4, marginTop: 9, marginBottom: 4 },
   locationFreshnessText: { color: C.green, fontSize: 10, fontWeight: "700" },
   locationFreshnessHint: { color: C.textSecondary, fontSize: 9 },
-  validationNotice: { flexDirection: "row", alignItems: "flex-start", gap: 8, padding: 11, borderRadius: 10, backgroundColor: "#3A2028", marginTop: 13, marginBottom: 13 },
-  validationText: { color: "#FCA5A5", fontSize: 11, flex: 1, lineHeight: 16 },
+  validationNotice: { flexDirection: "row", alignItems: "flex-start", gap: 8, padding: 11, borderRadius: 10, backgroundColor: C.dangerSurface, marginTop: 13, marginBottom: 13 },
+  validationText: { color: C.red, fontSize: 11, flex: 1, lineHeight: 16 },
   submitButton: { minHeight: 58, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, backgroundColor: C.primary, borderRadius: 15, paddingHorizontal: 17, marginTop: 16 },
   submitButtonDisabled: { opacity: 0.65 },
-  submitButtonText: { color: C.white, fontSize: 14, fontWeight: "900", flex: 1, textAlign: "center" },
+  submitButtonText: { color: C.text, fontSize: 14, fontWeight: "900", flex: 1, textAlign: "center" },
   submitFootnote: { color: C.textSecondary, fontSize: 10, lineHeight: 16, textAlign: "center", marginTop: 12, paddingHorizontal: 8 },
-  shareButton: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderColor: "#1B5367", borderWidth: 1, backgroundColor: "#0E2C40", borderRadius: 12, paddingHorizontal: 12, marginTop: 12 },
+  shareButton: { minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderColor: C.border, borderWidth: 1, backgroundColor: C.tint, borderRadius: 12, paddingHorizontal: 12, marginTop: 12 },
   shareBeforeSave: { marginTop: 14 },
   shareButtonText: { color: C.cyan, fontSize: 11, fontWeight: "800" },
-  inlineError: { color: "#FCA5A5", fontSize: 10, lineHeight: 15, marginTop: 8, textAlign: "center" },
+  inlineError: { color: C.red, fontSize: 10, lineHeight: 15, marginTop: 8, textAlign: "center" },
   successCard: { backgroundColor: C.surface, borderColor: C.border, borderWidth: 1, borderRadius: 19, padding: 16, marginTop: 4 },
   successHeader: { flexDirection: "row", alignItems: "center", gap: 11 },
-  successIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: "#15372F", alignItems: "center", justifyContent: "center" },
+  successIcon: { width: 46, height: 46, borderRadius: 14, backgroundColor: C.successSurface, alignItems: "center", justifyContent: "center" },
   successHeadingWrap: { flex: 1 },
-  successTitle: { color: C.white, fontSize: 16, fontWeight: "900" },
+  successTitle: { color: C.text, fontSize: 16, fontWeight: "900" },
   successSubtitle: { color: C.textSecondary, fontSize: 11, marginTop: 4, lineHeight: 16 },
   previewDivider: { height: 1, backgroundColor: C.border, marginVertical: 15 },
   previewRow: { flexDirection: "row", justifyContent: "space-between", gap: 12, paddingVertical: 8 },
   previewRowLabel: { color: C.textSecondary, fontSize: 11, fontWeight: "700" },
-  previewRowValue: { color: C.white, fontSize: 11, fontWeight: "700", flex: 1, textAlign: "right" },
+  previewRowValue: { color: C.text, fontSize: 11, fontWeight: "700", flex: 1, textAlign: "right" },
   previewDescription: { backgroundColor: C.background, borderRadius: 12, padding: 12, marginTop: 10 },
   previewLabel: { color: C.textSecondary, fontSize: 10, fontWeight: "900", marginBottom: 7 },
-  previewDescriptionText: { color: C.white, fontSize: 12, lineHeight: 19 },
-  privateOnlyNotice: { flexDirection: "row", alignItems: "flex-start", gap: 9, backgroundColor: "#382D1B", borderRadius: 12, padding: 12, marginTop: 15 },
-  privateOnlyText: { color: "#F2D59A", fontSize: 10, lineHeight: 16, flex: 1 },
+  previewDescriptionText: { color: C.text, fontSize: 12, lineHeight: 19 },
+  privateOnlyNotice: { flexDirection: "row", alignItems: "flex-start", gap: 9, backgroundColor: C.successSurface, borderRadius: 12, padding: 12, marginTop: 15 },
+  privateOnlyText: { color: C.text, fontSize: 10, lineHeight: 16, flex: 1 },
   secondaryButton: { minHeight: 49, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderColor: C.border, borderWidth: 1, borderRadius: 13, marginTop: 12 },
   secondaryButtonText: { color: C.cyan, fontSize: 13, fontWeight: "800" },
   historyHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: 31, marginBottom: 13 },
   historyHeadingCopy: { flex: 1, gap: 4 },
-  historyTitle: { color: C.white, fontSize: 17, fontWeight: "900" },
+  historyTitle: { color: C.text, fontSize: 17, fontWeight: "900" },
   historySubtitle: { color: C.textSecondary, fontSize: 11, lineHeight: 16 },
   refreshButton: { width: 40, height: 40, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, alignItems: "center", justifyContent: "center" },
   disabled: { opacity: 0.5 },
   historyStateCard: { minHeight: 112, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 12, padding: 17, borderRadius: 17, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
   historyEmptyCard: { flexDirection: "column", alignItems: "center", justifyContent: "center", paddingHorizontal: 22, paddingVertical: 24 },
   historyStateCopy: { flex: 1, gap: 5, minWidth: 0 },
-  historyStateTitle: { color: C.white, fontSize: 13, fontWeight: "800", textAlign: "center" },
+  historyStateTitle: { color: C.text, fontSize: 13, fontWeight: "800", textAlign: "center" },
   historyStateText: { color: C.textSecondary, fontSize: 11, lineHeight: 17, textAlign: "center" },
   historyEmptyText: { width: "100%", flexShrink: 1 },
   historyEmptyIcon: { width: 42, height: 42, borderRadius: 13, backgroundColor: C.surfaceLight, alignItems: "center", justifyContent: "center" },
   historyContainer: { gap: 10 },
   historyTools: { gap: 10 },
   historySearchBox: { minHeight: 44, flexDirection: "row", alignItems: "center", gap: 9, borderWidth: 1, borderColor: C.border, borderRadius: 12, backgroundColor: C.surface, paddingHorizontal: 12 },
-  historySearchInput: { flex: 1, minWidth: 0, color: C.white, fontSize: 11, paddingVertical: 8 },
+  historySearchInput: { flex: 1, minWidth: 0, color: C.text, fontSize: 11, paddingVertical: 8 },
   filterRow: { gap: 7, paddingRight: 10 },
   filterChip: { minHeight: 31, justifyContent: "center", borderRadius: 18, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface, paddingHorizontal: 12 },
-  filterChipActive: { borderColor: C.cyan, backgroundColor: "#103447" },
+  filterChipActive: { borderColor: C.cyan, backgroundColor: C.tint },
   filterChipText: { color: C.textSecondary, fontSize: 9, fontWeight: "800" },
   filterChipTextActive: { color: C.cyan },
   historyList: { paddingHorizontal: 13, paddingVertical: 4, borderRadius: 17, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
@@ -929,14 +935,14 @@ const styles = StyleSheet.create({
   historyItemIcon: { width: 38, height: 38, borderRadius: 12, backgroundColor: C.surfaceLight, alignItems: "center", justifyContent: "center" },
   historyItemCopy: { flex: 1, minWidth: 0, gap: 4 },
   historyItemTitleRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  historyItemTitle: { color: C.white, fontSize: 12, fontWeight: "800", flex: 1 },
+  historyItemTitle: { color: C.text, fontSize: 12, fontWeight: "800", flex: 1 },
   historyReference: { color: C.cyan, fontSize: 9, fontWeight: "800" },
   historyItemDescription: { color: C.textSecondary, fontSize: 10, lineHeight: 15 },
   historyItemDate: { color: C.textSecondary, fontSize: 9, marginTop: 2 },
-  savedBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8, backgroundColor: "#103447" },
+  savedBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8, backgroundColor: C.tint },
   savedDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.cyan },
   savedBadgeText: { color: C.cyan, fontSize: 8, fontWeight: "900" },
   historyFootnote: { color: C.textSecondary, fontSize: 9, lineHeight: 14, paddingVertical: 11 },
   pressed: { opacity: 0.78, transform: [{ scale: 0.99 }] },
   footer: { height: 22 },
-});
+}));

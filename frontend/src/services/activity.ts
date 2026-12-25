@@ -1,13 +1,16 @@
-import { COLORS } from "@/constants/colors";
+import { useColors } from "./appTheme";
 import { useRecord } from "./api";
 
-export const ratings = {
-  Low: COLORS.green,
-  Moderate: COLORS.orange,
-  High: "#F97316",
-  Critical: COLORS.red,
-};
-export type Severity = keyof typeof ratings;
+export function useRatings() {
+  const COLORS = useColors();
+  return {
+    Low: COLORS.green,
+    Moderate: COLORS.orange,
+    High: COLORS.light ? "#A4440B" : "#F97316",
+    Critical: COLORS.red,
+  };
+}
+export type Severity = keyof ReturnType<typeof useRatings>;
 
 type Group = {
   kind: "Report" | "Help";
@@ -26,6 +29,8 @@ type Entry = Omit<Group, "total"> & {
 type Summary = { counts: Group[]; recent: Entry[] };
 
 export function useActivity(days = "all") {
+  const COLORS = useColors();
+  const ratings = useRatings();
   const {data, error, retry} = useRecord<Summary>("/dashboard?days=" + days, 10000);
   const counts = data?.counts ?? [];
   const total = (kind: Group["kind"]) => counts.reduce((sum, g) =>

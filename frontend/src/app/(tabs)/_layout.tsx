@@ -1,3 +1,4 @@
+import { useColors } from "@/services/appTheme";
 import { DraftProvider, Drafts } from "@/services/drafts";
 import { useContext } from "react";
 import { Tabs } from "expo-router";
@@ -8,14 +9,17 @@ export default function AppTabs() {
 }
 
 function Navigation() {
+  const colors=useColors();
   const {rows} = useContext(Drafts);
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: "#2563EB",
-        tabBarInactiveTintColor: "#64748B",
+        tabBarActiveTintColor: colors.highlight,
+        tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
           height: 65,
           paddingBottom: 8,
           paddingTop: 6,
@@ -27,7 +31,7 @@ function Navigation() {
         options={{
           title: "Home",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="home-outline" size={size} color={typeof color === "string" ? color : "#64748B"} />
+            <Ionicons name="home-outline" size={size} color={typeof color === "string" ? color : colors.textSecondary} />
           ),
         }}
       />
@@ -38,7 +42,7 @@ function Navigation() {
           title: "Report",
           tabBarBadge: rows.length || undefined,
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="warning-outline" size={size} color={typeof color === "string" ? color : "#64748B"} />
+            <Ionicons name="warning-outline" size={size} color={typeof color === "string" ? color : colors.textSecondary} />
           ),
         }}
       />
@@ -48,7 +52,7 @@ function Navigation() {
         options={{
           title: "Help",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="help-circle-outline" size={size} color={typeof color === "string" ? color : "#64748B"} />
+            <Ionicons name="help-circle-outline" size={size} color={typeof color === "string" ? color : colors.textSecondary} />
           ),
         }}
       />
@@ -57,22 +61,8 @@ function Navigation() {
         name="dashboard"
         options={{
           title: "Dashboard",
-          tabBarActiveTintColor: "#38BDF8",
-          tabBarInactiveTintColor: "#A6B8D2",
-          tabBarStyle: {
-            backgroundColor: "#151F32",
-            borderColor: "#2A3952",
-            borderWidth: 1,
-            borderRadius: 24,
-            marginHorizontal: 10,
-            marginBottom: 8,
-            height: 66,
-            paddingTop: 6,
-            paddingBottom: 8,
-            elevation: 6,
-          },
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="stats-chart-outline" size={size} color={typeof color === "string" ? color : "#64748B"} />
+            <Ionicons name="stats-chart-outline" size={size} color={typeof color === "string" ? color : colors.textSecondary} />
           ),
         }}
       />
@@ -82,7 +72,7 @@ function Navigation() {
         options={{
           title: "Settings",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="settings-outline" size={size} color={typeof color === "string" ? color : "#64748B"} />
+            <Ionicons name="settings-outline" size={size} color={typeof color === "string" ? color : colors.textSecondary} />
           ),
         }}
       />

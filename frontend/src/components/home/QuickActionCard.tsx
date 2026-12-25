@@ -1,7 +1,7 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { COLORS } from "../../constants/colors";
 import type { QuickAction } from "../../types/home";
 
 interface Props {
@@ -9,22 +9,24 @@ interface Props {
 }
 
 export default function QuickActionCard({ action }: Props) {
+  const COLORS = useColors();
+  const styles = useStyles();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${action.title}. ${action.description}`}
       style={({ pressed }) => [
         styles.card,
-        { backgroundColor: action.color },
+        { backgroundColor: COLORS.original ? action.color : COLORS.tint },
         pressed && styles.pressed,
       ]}
       onPress={() => router.push(action.route)}
     >
       <View style={styles.top}>
         <View style={styles.iconWrap}>
-          <Ionicons name={action.icon} size={23} color={COLORS.white} />
+          <Ionicons name={action.icon} size={23} color={COLORS.text} />
         </View>
-        <Ionicons name="arrow-forward-outline" size={18} color="#DCEBFF" />
+        <Ionicons name="arrow-forward-outline" size={18} color={COLORS.original ? COLORS.text : COLORS.textSecondary} />
       </View>
 
       <View>
@@ -35,7 +37,7 @@ export default function QuickActionCard({ action }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   card: {
     flex: 1,
     minHeight: 154,
@@ -61,14 +63,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   title: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 14,
     fontWeight: "800",
   },
   description: {
-    color: "#DCEBFF",
+    color: COLORS.original ? COLORS.text : COLORS.textSecondary,
     fontSize: 10,
     marginTop: 6,
     lineHeight: 15,
   },
-});
+}));

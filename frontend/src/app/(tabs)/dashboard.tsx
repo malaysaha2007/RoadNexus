@@ -1,5 +1,5 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { useState } from "react";
-import RoadAssistant from "@/components/dashboard/RoadAssistant";
 import ActivityCalendar from "@/components/dashboard/ActivityCalendar";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -10,28 +10,14 @@ import {
   Text,
   View,
 } from "react-native";
-import { StatusBar } from "expo-status-bar";
 
-import { COLORS } from "@/constants/colors";
-import { ratings, useActivity } from "@/services/activity";
-import { useRecord } from "@/services/api";
-import { useInbox } from "@/services/inbox";
-
-type PrototypeRegistration = {
-  prototype_id: string;
-  created_at: string;
-};
+import { useRatings, useActivity } from "@/services/activity";
 
 const PERIODS = [
   { label: "7 days", value: "7" },
   { label: "30 days", value: "30" },
   { label: "All time", value: "all" },
 ] as const;
-
-const severityColors = {
-  ...ratings,
-  Unrated: COLORS.textSecondary,
-};
 
 function formatActivityDate(value: string) {
   const date = new Date(value);
@@ -41,6 +27,9 @@ function formatActivityDate(value: string) {
 }
 
 export default function DashboardScreen() {
+  const COLORS = useColors();
+  const severityColors = {...useRatings(), Unrated: COLORS.textSecondary};
+  const s = useStyles();
   const [period, setPeriod] = useState<"7" | "30" | "all">("all");
   const [kind, setKind] = useState<"Report" | "Help">("Report");
 
@@ -53,9 +42,6 @@ export default function DashboardScreen() {
     loadError,
     retry: retryActivity,
   } = useActivity(period);
-
-  const prototypes = useRecord<PrototypeRegistration[]>("/prototypes");
-  const inbox = useInbox();
 
   const activityCount = reportCount + helpCount;
 
@@ -136,23 +122,12 @@ export default function DashboardScreen() {
   const ranked = Array.from(groups).sort((a, b) => b[1] - a[1]);
   const latestEntries = activities.slice(0, 6);
 
-  const registeredCount = prototypes.data?.length;
-
-  function refreshAll() {
-    retryActivity();
-    prototypes.retry();
-    void inbox.refresh();
-  }
-
   return (
     <ScrollView
       style={s.screen}
       contentContainerStyle={s.content}
       showsVerticalScrollIndicator={false}
     >
-      <StatusBar style="light" />
-
-      <RoadAssistant />
 
       <View style={s.row}>
         <Text accessibilityRole="header" style={s.title}>
@@ -162,7 +137,7 @@ export default function DashboardScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Refresh dashboard data"
-          onPress={refreshAll}
+          onPress={retryActivity}
           style={({ pressed }) => [
             s.refreshButton,
             pressed && s.pressed,
@@ -200,7 +175,7 @@ export default function DashboardScreen() {
         <View style={s.message}>
           <Text style={s.heading}>Could not load your dashboard</Text>
           <Text style={s.caption}>Retrying automatically...</Text>
-          <Pressable onPress={refreshAll} style={s.retryButton}>
+          <Pressable onPress={retryActivity} style={s.retryButton}>
             <Text style={s.retryText}>Try again</Text>
           </Pressable>
         </View>
@@ -489,264 +464,6 @@ export default function DashboardScreen() {
         </>
       )}
 
-      <View style={s.section}>
-        <Text accessibilityRole="header" style={s.heading}>
-          Nearby road alerts
-        </Text>
-        <Text style={s.sectionSubtitle}>
-          Shared reports matched against your current location
-        </Text>
-
-        <View style={s.summary}>
-          {!inbox.enabled ? (
-            <View style={s.inlineStatus}>
-              <Ionicons
-                name="notifications-off-outline"
-                size={20}
-                color={COLORS.textSecondary}
-              />
-              <Text style={s.panelSubtext}>
-                Nearby alerts are disabled. Enable hazard alerts in Settings
-                to receive nearby report matches.
-              </Text>
-            </View>
-          ) : inbox.offline ? (
-            <View style={s.inlineStatus}>
-              <Ionicons
-                name="cloud-offline-outline"
-                size={20}
-                color={COLORS.orange}
-              />
-              <View style={s.nearbyText}>
-                <Text style={s.panelTitle}>Hazard feed unavailable</Text>
-                <Text style={s.panelSubtext}>
-                  The latest nearby alert sync could not be completed.
-                </Text>
-              </View>
-              <Pressable
-                onPress={() => void inbox.refresh()}
-                accessibilityRole="button"
-                accessibilityLabel="Retry nearby alert sync"
-              >
-                <Ionicons
-                  name="refresh-outline"
-                  size={19}
-                  color={COLORS.cyan}
-                />
-              </Pressable>
-            </View>
-          ) : !inbox.checked ? (
-            <View style={s.inlineStatus}>
-              <Ionicons
-                name="time-outline"
-                size={20}
-                color={COLORS.cyan}
-              />
-              <View style={s.nearbyText}>
-                <Text style={s.panelTitle}>Checking nearby reports</Text>
-                <Text style={s.panelSubtext}>
-                  Waiting for the first location-based sync.
-                </Text>
-              </View>
-            </View>
-          ) : inbox.nearby.length === 0 ? (
-            <View style={s.inlineStatus}>
-              <Ionicons
-                name="information-circle-outline"
-                size={21}
-                color={COLORS.cyan}
-              />
-              <View style={s.nearbyText}>
-                <Text style={s.panelTitle}>
-                  No nearby reports returned
-                </Text>
-                <Text style={s.panelSubtext}>
-                  No active shared reports were returned within 500 m at
-                  the latest sync. This does not confirm that the road is
-                  clear.
-                </Text>
-              </View>
-            </View>
-          ) : (
-            inbox.nearby.slice(0, 4).map((event, index) => (
-              <View
-                key={`${event.title}-${index}`}
-                style={[
-                  s.nearbyRow,
-                  index > 0 && s.rowDivider,
-                ]}
-              >
-                <View style={s.nearbyIcon}>
-                  <Ionicons
-                    name="warning-outline"
-                    size={18}
-                    color={
-                      event.status === "Verified"
-                        ? COLORS.red
-                        : COLORS.orange
-                    }
-                  />
-                </View>
-
-                <View style={s.nearbyText}>
-                  <Text style={s.panelTitle}>{event.title}</Text>
-                  <Text style={s.panelSubtext}>
-                    {event.metres < 1000
-                      ? `${Math.round(event.metres)} m away`
-                      : `${(event.metres / 1000).toFixed(1)} km away`}
-                  </Text>
-                </View>
-
-                <View
-                  style={[
-                    s.statusPill,
-                    event.status === "Verified"
-                      ? s.verifiedPill
-                      : s.unverifiedPill,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      s.statusPillText,
-                      {
-                        color:
-                          event.status === "Verified"
-                            ? COLORS.red
-                            : COLORS.orange,
-                      },
-                    ]}
-                  >
-                    {event.status}
-                  </Text>
-                </View>
-              </View>
-            ))
-          )}
-
-          <View style={s.feedFootnote}>
-            <Ionicons
-              name="information-circle-outline"
-              size={14}
-              color={COLORS.cyan}
-            />
-            <Text style={s.feedFootnoteText}>
-              Nearby matching uses the current GPS position. It is not
-              a live vehicle-to-vehicle connection.
-            </Text>
-          </View>
-        </View>
-      </View>
-
-      <View style={s.section}>
-        <Text accessibilityRole="header" style={s.heading}>
-          Device and location status
-        </Text>
-        <Text style={s.sectionSubtitle}>
-          Status reported by the connected services
-        </Text>
-
-        <View style={s.summary}>
-          <View style={s.statusLine}>
-            <View style={s.statusLineIcon}>
-              <Ionicons
-                name="navigate-outline"
-                size={18}
-                color={COLORS.cyan}
-              />
-            </View>
-
-            <View style={s.statusLineCopy}>
-              <Text style={s.statusLineTitle}>GPS location</Text>
-              <Text style={s.statusLineHint}>
-                {inbox.accuracy === null
-                  ? "Location accuracy not available"
-                  : `Reported accuracy: ${Math.round(inbox.accuracy)} m`}
-              </Text>
-            </View>
-
-            <Text
-              style={[
-                s.statusValue,
-                {
-                  color: inbox.ready ? COLORS.green : COLORS.orange,
-                },
-              ]}
-            >
-              {inbox.ready ? "Ready" : "Waiting"}
-            </Text>
-          </View>
-
-          <View style={s.statusDivider} />
-
-          <View style={s.statusLine}>
-            <View style={s.statusLineIcon}>
-              <Ionicons
-                name="hardware-chip-outline"
-                size={18}
-                color={COLORS.cyan}
-              />
-            </View>
-
-            <View style={s.statusLineCopy}>
-              <Text style={s.statusLineTitle}>
-                Registered prototypes
-              </Text>
-              <Text style={s.statusLineHint}>
-                Pairing records, not a live device heartbeat
-              </Text>
-            </View>
-
-            <Text style={s.statusValue}>
-              {registeredCount !== undefined
-                ? registeredCount
-                : prototypes.error
-                  ? "Unavailable"
-                  : "Loading"}
-            </Text>
-          </View>
-
-          <View style={s.statusDivider} />
-
-          <View style={s.statusLine}>
-            <View style={s.statusLineIcon}>
-              <Ionicons
-                name="radio-outline"
-                size={18}
-                color={COLORS.cyan}
-              />
-            </View>
-
-            <View style={s.statusLineCopy}>
-              <Text style={s.statusLineTitle}>V2V communication</Text>
-              <Text style={s.statusLineHint}>
-                No active vehicle-to-vehicle session is reported by this API
-              </Text>
-            </View>
-
-            <Text
-              style={[
-                s.statusValue,
-                { color: COLORS.orange },
-              ]}
-            >
-              Not reported
-            </Text>
-          </View>
-
-          {prototypes.error && (
-            <Text style={s.smallWarning}>
-              Prototype registrations could not be loaded.
-            </Text>
-          )}
-        </View>
-      </View>
-
-      <Text style={s.footerNote}>
-        Dashboard figures are calculated from your account activity and
-        the latest nearby-alert sync. Trip distance and driving time
-        are not provided by the current backend.
-      </Text>
-
       <Text style={s.footerBrand}>
         ROADNEXUS · CONNECTED ROAD SAFETY
       </Text>
@@ -754,10 +471,10 @@ export default function DashboardScreen() {
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#0B1120",
+    backgroundColor: COLORS.background,
   },
   content: {
     width: "100%",
@@ -777,7 +494,7 @@ const s = StyleSheet.create({
     flex: 1,
     fontSize: 28,
     fontWeight: "700",
-    color: COLORS.white,
+    color: COLORS.text,
   },
   refreshButton: {
     width: 42,
@@ -804,7 +521,7 @@ const s = StyleSheet.create({
     padding: 4,
   },
   active: {
-    backgroundColor: "#133950",
+    backgroundColor: COLORS.tint,
   },
   optionText: {
     color: COLORS.textSecondary,
@@ -813,7 +530,7 @@ const s = StyleSheet.create({
     textAlign: "center",
   },
   highlight: {
-    color: "#67E8F9",
+    color: COLORS.cyan,
     fontWeight: "700",
   },
   message: {
@@ -822,7 +539,7 @@ const s = StyleSheet.create({
     gap: 12,
   },
   heading: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 18,
     fontWeight: "600",
   },
@@ -851,12 +568,12 @@ const s = StyleSheet.create({
   value: {
     fontSize: 34,
     fontWeight: "700",
-    color: COLORS.white,
+    color: COLORS.text,
   },
   chartTitle: {
     fontSize: 15,
     fontWeight: "600",
-    color: COLORS.white,
+    color: COLORS.text,
   },
   chart: {
     flexDirection: "row",
@@ -885,7 +602,7 @@ const s = StyleSheet.create({
     gap: 14,
   },
   number: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 48,
     fontWeight: "600",
     flexShrink: 1,
@@ -927,7 +644,7 @@ const s = StyleSheet.create({
     flexShrink: 1,
   },
   count: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontWeight: "600",
     fontVariant: ["tabular-nums"],
   },
@@ -959,11 +676,11 @@ const s = StyleSheet.create({
     borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#133950",
+    backgroundColor: COLORS.tint,
   },
   label: {
     flex: 1,
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 15,
   },
   track: {
@@ -975,124 +692,6 @@ const s = StyleSheet.create({
     height: 5,
     borderRadius: 3,
     backgroundColor: COLORS.cyan,
-  },
-  section: {
-    gap: 7,
-  },
-  sectionSubtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginBottom: 5,
-  },
-  inlineStatus: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 5,
-  },
-  panelTitle: {
-    color: COLORS.white,
-    fontSize: 12,
-    fontWeight: "800",
-  },
-  panelSubtext: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    lineHeight: 16,
-    marginTop: 4,
-    flexShrink: 1,
-  },
-  nearbyRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 10,
-  },
-  nearbyIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 11,
-    backgroundColor: COLORS.surfaceLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  nearbyText: {
-    flex: 1,
-    minWidth: 0,
-  },
-  statusPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    borderRadius: 8,
-  },
-  verifiedPill: {
-    backgroundColor: "#3c1f2c",
-  },
-  unverifiedPill: {
-    backgroundColor: "#3a2c1b",
-  },
-  statusPillText: {
-    fontSize: 8,
-    fontWeight: "800",
-  },
-  feedFootnote: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 7,
-    backgroundColor: COLORS.surfaceLight,
-    borderRadius: 10,
-    padding: 9,
-    marginTop: 5,
-  },
-  feedFootnoteText: {
-    flex: 1,
-    color: COLORS.textSecondary,
-    fontSize: 9,
-    lineHeight: 13,
-  },
-  statusLine: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 9,
-  },
-  statusLineIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: COLORS.surfaceLight,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  statusLineCopy: {
-    flex: 1,
-  },
-  statusLineTitle: {
-    color: COLORS.white,
-    fontSize: 11,
-    fontWeight: "800",
-  },
-  statusLineHint: {
-    color: COLORS.textSecondary,
-    fontSize: 9,
-    lineHeight: 13,
-    marginTop: 3,
-  },
-  statusValue: {
-    color: COLORS.white,
-    fontSize: 10,
-    fontWeight: "800",
-    textAlign: "right",
-    maxWidth: 90,
-  },
-  statusDivider: {
-    height: 1,
-    backgroundColor: COLORS.border,
-  },
-  smallWarning: {
-    color: COLORS.orange,
-    fontSize: 10,
-    marginTop: 5,
   },
   activityRow: {
     flexDirection: "row",
@@ -1124,7 +723,7 @@ const s = StyleSheet.create({
   },
   activityTitle: {
     flex: 1,
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 12,
     fontWeight: "700",
   },
@@ -1153,12 +752,6 @@ const s = StyleSheet.create({
     fontSize: 11,
     fontWeight: "800",
   },
-  footerNote: {
-    color: COLORS.textSecondary,
-    fontSize: 10,
-    lineHeight: 15,
-    paddingHorizontal: 3,
-  },
   footerBrand: {
     color: COLORS.textSecondary,
     fontSize: 9,
@@ -1167,4 +760,4 @@ const s = StyleSheet.create({
     letterSpacing: 1,
     paddingVertical: 8,
   },
-});
+}));

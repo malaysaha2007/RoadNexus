@@ -1,11 +1,14 @@
+import { themedStyles } from "@/services/appTheme";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { COLORS } from "@/constants/colors";
-import { ratings, type Severity } from "@/services/activity";
+import { useRatings, type Severity } from "@/services/activity";
 
-const SEVERITIES = Object.keys(ratings) as Severity[];
+
 type Props = {selectedSeverity:Severity | null; setSelectedSeverity:(rating:Severity)=>void};
 
 export default function SeverityPicker({selectedSeverity,setSelectedSeverity}:Props) {
+  const styles = useStyles();
+  const ratings = useRatings();
+  const SEVERITIES = Object.keys(ratings) as Severity[];
   return (
     <View style={styles.severityCard}>
       <View style={styles.severityOptions}>
@@ -46,7 +49,7 @@ export default function SeverityPicker({selectedSeverity,setSelectedSeverity}:Pr
 
   );
 }
-const styles=StyleSheet.create({
+const useStyles=themedStyles(COLORS => StyleSheet.create({
   severityCard: {
     padding: 13,
     borderRadius: 17,
@@ -91,4 +94,4 @@ const styles=StyleSheet.create({
     marginTop: 11,
   },
   pressed:{opacity:0.78},
-});
+}));

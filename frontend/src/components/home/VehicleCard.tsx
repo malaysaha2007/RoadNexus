@@ -1,15 +1,17 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { useInbox } from "@/services/inbox";
 import type { StoredProfile } from "../../types/profile";
 
 import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS } from "../../constants/colors";
 import {
   VEHICLE_DATA,
   VEHICLE_METRICS,
 } from "../../constants/homeData";
 
 export default function VehicleCard({ data, error }: { data?: StoredProfile | null; error: boolean }) {
+  const COLORS = useColors();
+  const styles = useStyles();
   const {ready}=useInbox();
   return (
     <View style={styles.card}>
@@ -35,7 +37,7 @@ export default function VehicleCard({ data, error }: { data?: StoredProfile | nu
           <Ionicons
             name="car-sport"
             size={76}
-            color={COLORS.primary}
+            color={COLORS.highlight}
           />
         </View>
         <Text style={styles.carCaption}>
@@ -69,7 +71,7 @@ export default function VehicleCard({ data, error }: { data?: StoredProfile | nu
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   card: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
@@ -84,7 +86,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   name: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 17,
     fontWeight: "800",
   },
@@ -98,7 +100,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: "#203047",
+    backgroundColor: COLORS.surfaceLight,
     paddingHorizontal: 9,
     paddingVertical: 7,
     borderRadius: 10,
@@ -122,7 +124,7 @@ const styles = StyleSheet.create({
     height: 110,
     width: 110,
     borderRadius: 55,
-    backgroundColor: "#142B4A",
+    backgroundColor: COLORS.surfaceLight,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -144,7 +146,7 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   value: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 16,
     fontWeight: "800",
   },
@@ -163,4 +165,4 @@ const styles = StyleSheet.create({
     fontSize: 9,
     marginTop: 17,
   },
-});
+}));

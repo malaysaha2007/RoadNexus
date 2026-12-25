@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { useRef, useState } from "react";
 import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import Check from "lucide-react-native/icons/check";
@@ -14,6 +15,8 @@ type Field = "from" | "to";
 export default function RoutePlanner({nav, done}:{
   nav: ReturnType<typeof useNavigationGuide>; done:()=>void;
 }) {
+  const COLORS = useColors();
+  const s = useStyles();
   const [from,setFrom] = useState(nav.origin);
   const [to,setTo] = useState(nav.destination);
   const [values,setValues] = useState({from:nav.origin?.name ?? "",to:nav.destination?.name ?? ""});
@@ -70,27 +73,27 @@ export default function RoutePlanner({nav, done}:{
           if (!to || !origin) return;
           const reverse=from ?? {...origin,name:"Previous GPS location"};
           reset("to");setFrom(to);setTo(reverse);setValues({from:to.name,to:reverse.name});
-        }}><ArrowDownUp color={green} size={20}/></Pressable>
+        }}><ArrowDownUp color={COLORS.cyan} size={20}/></Pressable>
     </View>
     {(["from","to"] as const).map(key=><View key={key} style={{gap:6}}>
       <Text style={s.label}>{key==="from" ? "FROM" : "TO"}</Text>
-      <View style={[s.row,field===key && {borderColor:green}]}>
-        <MapPin size={19} color={key==="from" ? "#71baff" : green}/>
+      <View style={[s.row,field===key && {borderColor:COLORS.cyan}]}>
+        <MapPin size={19} color={key==="from" ? COLORS.highlight : COLORS.cyan}/>
         <TextInput value={values[key]} accessibilityLabel={key==="from" ? "Starting place" : "Destination"}
           placeholder={key==="from" ? "Current location" : "Where to?"}
-          placeholderTextColor="#aebcd1" returnKeyType="search" style={s.input}
+          placeholderTextColor={COLORS.textSecondary} returnKeyType="search" style={s.input}
           selectTextOnFocus maxLength={180} editable={!nav.busy}
           onFocus={()=>reset(key)} onChangeText={text=>edit(key,text)} onSubmitEditing={()=>search(key)}/>
         <Pressable accessibilityRole="button" accessibilityLabel={"Search " + key} disabled={nav.busy}
           style={s.icon} onPress={()=>search(key)}>
-          {(key==="from" ? from : to) ? <Check color={green}/> : <Search color="#fff" size={20}/>}
+          {(key==="from" ? from : to) ? <Check color={COLORS.cyan}/> : <Search color={COLORS.text} size={20}/>}
         </Pressable>
       </View>
       {key==="from" && !!values.from && <Pressable disabled={nav.busy} style={s.gps} onPress={()=>edit("from","")}>
-        <LocateFixed color="#79c9ff" size={18}/><Text style={{color:"#79c9ff"}}>Use current location</Text>
+        <LocateFixed color={COLORS.highlight} size={18}/><Text style={{color:COLORS.highlight}}>Use current location</Text>
       </Pressable>}
       {field===key && matches.map((place,i)=><Pressable key={i} style={s.place} disabled={nav.busy} onPress={()=>confirm(key,place)}>
-        <View style={[s.icon,{backgroundColor:"#20345a",borderRadius:22}]}><MapPin size={20} color="#86caff"/></View>
+        <View style={[s.icon,{backgroundColor:COLORS.surfaceLight,borderRadius:22}]}><MapPin size={20} color={COLORS.highlight}/></View>
         <View style={{flex:1,gap:3}}>
           <Text style={[s.text,{fontWeight:"700"}]}>{place.name.split(",")[0]}</Text>
           <Text numberOfLines={2} style={s.note}>{place.name.split(",").slice(1).join(",").trim()}</Text>
@@ -103,23 +106,23 @@ export default function RoutePlanner({nav, done}:{
       if (missing) return search(missing);
       if (origin && to && await nav.plan(origin,to)) done();
     }}>
-      {nav.busy || loading ? <ActivityIndicator color="#061338"/> :
+      {nav.busy || loading ? <ActivityIndicator color={COLORS.surface}/> :
         <Text style={s.button}>{missing ? missing==="from" ? "Find starting place" : "Find destination" : "Preview route"}</Text>}
     </Pressable>}
     {!!nav.error && <Text style={s.note}>{nav.error}</Text>}
     <Text style={s.note}>Search uses OpenStreetMap Nominatim. Route endpoints are sent to OSRM for driving directions.</Text>
   </View>;
 }
-const green="#73ffa1";
-const s=StyleSheet.create({
-  row:{flexDirection:"row",alignItems:"center",gap:10,paddingLeft:12,backgroundColor:"#131f43",borderWidth:1,borderColor:"#38496e",borderRadius:15},
-  label:{color:"#a7b8d5",fontWeight:"700",fontSize:12,letterSpacing:1.3},
-  input:{flex:1,minWidth:0,color:"white",fontSize:16,paddingVertical:15},
-  text:{color:"white",fontSize:15,lineHeight:22},
-  note:{fontSize:14,lineHeight:21,color:"#b9c7e0"},
-  place:{flexDirection:"row",alignItems:"center",gap:12,paddingVertical:12,borderBottomColor:"#25335a",borderBottomWidth:1},
+
+const useStyles=themedStyles(COLORS => StyleSheet.create({
+  row:{flexDirection:"row",alignItems:"center",gap:10,paddingLeft:12,backgroundColor:COLORS.surfaceLight,borderWidth:1,borderColor:COLORS.border,borderRadius:15},
+  label:{color:COLORS.textSecondary,fontWeight:"700",fontSize:12,letterSpacing:1.3},
+  input:{flex:1,minWidth:0,color:COLORS.text,fontSize:16,paddingVertical:15},
+  text:{color:COLORS.text,fontSize:15,lineHeight:22},
+  note:{fontSize:14,lineHeight:21,color:COLORS.textSecondary},
+  place:{flexDirection:"row",alignItems:"center",gap:12,paddingVertical:12,borderBottomColor:COLORS.border,borderBottomWidth:1},
   icon:{alignItems:"center",justifyContent:"center",width:46,height:48},
-  submit:{borderRadius:16,backgroundColor:green,alignItems:"center",justifyContent:"center",minHeight:52},
-  button:{color:"#071731",fontWeight:"800",fontSize:16},
+  submit:{borderRadius:16,backgroundColor:COLORS.cyan,alignItems:"center",justifyContent:"center",minHeight:52},
+  button:{color:COLORS.onAccent,fontWeight:"800",fontSize:16},
   gps:{flexDirection:"row",alignItems:"center",gap:8,minHeight:40},
-});
+}));

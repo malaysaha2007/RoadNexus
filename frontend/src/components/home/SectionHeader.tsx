@@ -1,5 +1,5 @@
+import { themedStyles } from "@/services/appTheme";
 import { StyleSheet, Text, View } from "react-native";
-import { COLORS } from "../../constants/colors";
 
 interface Props {
   title: string;
@@ -7,6 +7,7 @@ interface Props {
 }
 
 export default function SectionHeader({ title, subtitle }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.container}>
       <View style={styles.indicator} />
@@ -18,7 +19,7 @@ export default function SectionHeader({ title, subtitle }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
@@ -36,7 +37,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 13,
     fontWeight: "800",
     letterSpacing: 1.05,
@@ -46,4 +47,4 @@ const styles = StyleSheet.create({
     fontSize: 10,
     marginTop: 3,
   },
-});
+}));

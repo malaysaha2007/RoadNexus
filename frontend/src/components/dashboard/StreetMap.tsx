@@ -1,3 +1,4 @@
+import { useColors } from "@/services/appTheme";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { isRunningInExpoGo } from "expo";
@@ -29,9 +30,10 @@ function region(center:Point, delta:number) {
 }
 
 export default function StreetMap(props:StreetMapProps) {
+  const colors=useColors();
   if (Platform.OS==="android" && !isRunningInExpoGo() &&
       !Constants.expoConfig?.extra?.androidMapsConfigured) {
-    return <View style={s.unavailable}><Text style={s.message}>
+    return <View style={s.unavailable}><Text style={[s.message,{color:colors.text}]}>
       This custom Android build needs Google Maps credentials. Scan the project QR code in Expo Go, or rebuild with GOOGLE_MAPS_API_KEY.
     </Text></View>;
   }
@@ -39,6 +41,7 @@ export default function StreetMap(props:StreetMapProps) {
 }
 
 function NativeMap({latitude,longitude,path,alternatives,alerts,tracking,target,onPin}:StreetMapProps) {
+  const colors = useColors();
   const map = useRef<MapView>(null);
   const [ready, setReady] = useState(false);
   const follow = useRef(true);
@@ -72,8 +75,8 @@ function NativeMap({latitude,longitude,path,alternatives,alerts,tracking,target,
     map.current?.animateToRegion(region(follow.current ? latest.current : target,follow.current ? .006 : .003),300);
   },[ready,target]);
 
-  return <MapView ref={map} style={s.map} initialRegion={initial} userInterfaceStyle="dark"
-    customMapStyle={Platform.OS==="android" ? night : undefined}
+  return <MapView ref={map} style={s.map} initialRegion={initial} userInterfaceStyle={colors.light?"light":"dark"}
+    customMapStyle={Platform.OS==="android" && !colors.light ? night : undefined}
     onMapReady={()=>setReady(true)} onPanDrag={()=>{follow.current=false;}}
     zoomControlEnabled zoomEnabled scrollEnabled rotateEnabled={false} pitchEnabled={false}
     toolbarEnabled={false} moveOnMarkerPress={false} showsMyLocationButton={false}
@@ -94,7 +97,7 @@ function NativeMap({latitude,longitude,path,alternatives,alerts,tracking,target,
 const s=StyleSheet.create({
   map:{width:"100%",height:"100%"},
   unavailable:{flex:1,justifyContent:"center",padding:20},
-  message:{fontSize:15,color:"white",textAlign:"center"},
+  message:{fontSize:15,textAlign:"center"},
   dot:{width:20,height:20,borderRadius:10,borderWidth:3,borderColor:"white",backgroundColor:"#3478ff"},
   pin:{height:32,minWidth:32,paddingHorizontal:4,borderRadius:16,borderWidth:2,borderColor:"white",
     backgroundColor:"#ffad47",alignItems:"center",justifyContent:"center"},

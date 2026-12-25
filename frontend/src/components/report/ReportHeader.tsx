@@ -1,10 +1,12 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { View, Text, StyleSheet, Pressable } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
-import { COLORS } from "../../constants/colors";
 
 export default function ReportHeader() {
+  const COLORS = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.container}>
       <Pressable
@@ -15,7 +17,7 @@ export default function ReportHeader() {
         <Ionicons
           name="arrow-back"
           size={21}
-          color={COLORS.white}
+          color={COLORS.text}
         />
       </Pressable>
 
@@ -37,7 +39,7 @@ export default function ReportHeader() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   container: {
     flexDirection: "row",
     alignItems: "center",
@@ -58,7 +60,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 22,
     fontWeight: "800",
   },
@@ -75,4 +77,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-});
+}));

@@ -1,3 +1,4 @@
+import { useColors } from "@/services/appTheme";
 import { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator, Alert, AppState, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Text, View,
@@ -11,7 +12,7 @@ import {
 import SettingsSection from "../settings/SettingsSection";
 import SettingsRow from "../settings/SettingsRow";
 import SettingsToggleRow from "../settings/SettingsToggleRow";
-import { Field, LinkButton, s } from "./FormUI";
+import { Field, LinkButton, useFormStyles } from "./FormUI";
 
 export function LockSettings() {
   const { config } = useLock();
@@ -51,6 +52,8 @@ function LockModal(props: LockProps) {
 }
 
 function LockPanel({ prompt, generation, biometric, shown }: LockProps & { shown: boolean }) {
+  const COLORS = useColors();
+  const s = useFormStyles();
   const account = useAccount();
   const [stage, setStage] = useState<"current" | "new" | "confirm">(prompt === "enable" ? "new" : "current");
   const [pin, setPin] = useState("");
@@ -127,9 +130,9 @@ function LockPanel({ prompt, generation, biometric, shown }: LockProps & { shown
 
   if (autoPending) return (
     <View style={[s.screen, { alignItems: "center", justifyContent: "center", gap: 16 }]}>
-      <Ionicons name="finger-print-outline" size={50} color="#72e7e1" />
+      <Ionicons name="finger-print-outline" size={50} color={COLORS.cyan} />
       <Text style={s.title}>Unlock RoadNexus</Text>
-      <ActivityIndicator color="#72e7e1" />
+      <ActivityIndicator color={COLORS.cyan} />
     </View>
   );
 
@@ -146,7 +149,7 @@ function LockPanel({ prompt, generation, biometric, shown }: LockProps & { shown
         <View style={s.card}>
           <View style={s.body}>
             <View style={s.row}>
-              <Ionicons name="lock-closed" color="#72e7e1" size={24} />
+              <Ionicons name="lock-closed" color={COLORS.cyan} size={24} />
               <Text style={s.hint}>ROADNEXUS</Text>
             </View>
             <Text style={s.title}>{title}</Text>
@@ -164,7 +167,7 @@ function LockPanel({ prompt, generation, biometric, shown }: LockProps & { shown
             {isUnlock && biometric && (
               <Pressable accessibilityRole="button" disabled={busy} style={[s.row, {justifyContent:"center", minHeight:48}]}
                 onPress={() => submit(true)}>
-                <Ionicons name="finger-print-outline" size={26} color="#72e7e1" />
+                <Ionicons name="finger-print-outline" size={26} color={COLORS.cyan} />
                 <Text style={s.link}>Use biometrics</Text>
               </Pressable>
             )}

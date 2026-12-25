@@ -1,6 +1,6 @@
+import { themedStyles } from "@/services/appTheme";
 import React, { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { COLORS } from "../../constants/colors";
 
 type Props = {
   title: string;
@@ -8,6 +8,7 @@ type Props = {
 };
 
 export default function SettingsSection({ title, children }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.container}>
       <Text style={styles.title}>{title}</Text>
@@ -16,7 +17,7 @@ export default function SettingsSection({ title, children }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   container: {
     marginBottom: 26,
   },
@@ -35,4 +36,4 @@ const styles = StyleSheet.create({
     borderColor: COLORS.border,
     overflow: "hidden",
   },
-});
+}));

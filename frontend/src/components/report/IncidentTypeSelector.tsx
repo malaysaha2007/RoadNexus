@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import {
   View,
   Text,
@@ -7,7 +8,6 @@ import {
 
 import { Ionicons } from "@expo/vector-icons";
 
-import { COLORS } from "../../constants/colors";
 import { INCIDENT_TYPES } from "../../constants/reportData";
 import { IncidentType } from "../../types/report";
 
@@ -20,6 +20,8 @@ export default function IncidentTypeSelector({
   selectedType,
   onSelect,
 }: Props) {
+  const COLORS = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.grid}>
       {INCIDENT_TYPES.map((item) => {
@@ -44,7 +46,7 @@ export default function IncidentTypeSelector({
                 name={item.icon as any}
                 size={23}
                 color={
-                  selected ? COLORS.white : COLORS.cyan
+                  selected ? COLORS.text : COLORS.cyan
                 }
               />
             </View>
@@ -73,7 +75,7 @@ export default function IncidentTypeSelector({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -106,7 +108,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
   },
   title: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 13,
     fontWeight: "700",
   },
@@ -120,4 +122,4 @@ const styles = StyleSheet.create({
     right: 10,
     top: 10,
   },
-});
+}));

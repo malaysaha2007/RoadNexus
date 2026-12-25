@@ -82,7 +82,8 @@ async function restoreSession() {
   restoringToken = token;
   try {
     if (email && !(await loadLock(email, true))) return;
-    const result = await request<{email:string; token?:string}>("/auth/session", "GET", token);
+    // A native request can stay pending even after its abort signal fires.
+    const result = await checkSavedSession(token);
     if (result.email !== email && !(await loadLock(result.email, true))) return;
     await activate(result.email, web ? "cookie" : result.token ?? token);
   } catch (error) {
@@ -93,11 +94,43 @@ async function restoreSession() {
   }
 }
 
+class StartupError extends Error {}
+const sessionTimeout = 20000;
+async function checkSavedSession(token: string) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      request<{email:string; token?:string}>("/auth/session", "GET", token),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new StartupError("The server took too long to respond.")), sessionTimeout);
+      }),
+    ]);
+  } catch (error) {
+    if (error instanceof SessionExpired || error instanceof StartupError) throw error;
+    throw new StartupError("Could not reach the session service at " + base + ". Check your Wi-Fi.");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function useSessionStartup() {
   const [status, setStatus] = useState<"loading" | "ready" | "offline">("loading");
+  const [message, setMessage] = useState("");
+  // Keep a single restore in flight if device storage itself stalls.
+  useEffect(() => {
+    if (status !== "loading") return;
+    const timer = setTimeout(() => {
+      setMessage("Startup stalled. Close and reopen the app.");
+      setStatus("offline");
+    }, sessionTimeout + 5000);
+    return () => clearTimeout(timer);
+  }, [status]);
   const start = useCallback(() => {
     restoring ??= restoreSession().finally(() => { restoring = undefined; });
-    restoring.then(() => setStatus("ready"), () => setStatus("offline"));
+    restoring.then(() => setStatus("ready"), error => {
+      setMessage(error instanceof StartupError ? error.message : "Could not restore local account data. Reopen the app.");
+      setStatus("offline");
+    });
   }, []);
   useEffect(() => {
     start();
@@ -109,7 +142,7 @@ export function useSessionStartup() {
     });
     return () => listener.remove();
   }, [start]);
-  return { status, retry: () => { setStatus("loading"); start(); } };
+  return { status, message, retry: () => { setStatus("loading"); start(); } };
 }
 
 class SessionExpired extends Error {}
@@ -133,7 +166,7 @@ async function request<T>(path: string, method: string, token?: string, data?: u
   const started = Date.now();
   const controller = new AbortController();
   // Avoid holding the launch screen for the full upload timeout if the API is offline.
-  const timer = setTimeout(() => controller.abort(), path === "/auth/session" ? 10000 : 45000);
+  const timer = setTimeout(() => controller.abort(), path === "/auth/session" ? sessionTimeout : 45000);
   try {
     const headers: Record<string,string> = {};
     if (web) headers["X-RoadNexus-Web"] = "1";
@@ -144,6 +177,10 @@ async function request<T>(path: string, method: string, token?: string, data?: u
       body: data instanceof FormData ? data : JSON.stringify(data),
     });
     if (!response.ok) {
+      if (path === "/auth/session" && response.status !== 401) {
+        throw new StartupError(response.status === 503 ? "The database is unavailable. Try again shortly." :
+          "Session service returned HTTP " + response.status + ".");
+      }
       if (!token && path.startsWith("/auth/") && response.status !== 422) {
         const result = await response.json();
         if (response.status === 404 || response.status === 409)

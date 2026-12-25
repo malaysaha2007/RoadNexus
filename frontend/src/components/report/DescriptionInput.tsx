@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import {
   View,
   Text,
@@ -5,7 +6,6 @@ import {
   StyleSheet,
 } from "react-native";
 
-import { COLORS } from "../../constants/colors";
 
 interface Props {
   value: string;
@@ -16,6 +16,8 @@ export default function DescriptionInput({
   value,
   onChange,
 }: Props) {
+  const COLORS = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.container}>
       <TextInput
@@ -36,7 +38,7 @@ export default function DescriptionInput({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   container: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
@@ -46,7 +48,7 @@ const styles = StyleSheet.create({
   },
   input: {
     minHeight: 115,
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 13,
     lineHeight: 21,
   },
@@ -56,4 +58,4 @@ const styles = StyleSheet.create({
     textAlign: "right",
     marginTop: 8,
   },
-});
+}));

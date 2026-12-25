@@ -1,9 +1,10 @@
+import { useColors } from "@/services/appTheme";
 import { Image, Pressable, Text, View } from "react-native";
 import * as Picker from "expo-image-picker";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { Ionicons } from "@expo/vector-icons";
 import { type Profile, suggestedName } from "../../types/profile";
-import { Field, LinkButton, s } from "./FormUI";
+import { Field, LinkButton, useFormStyles } from "./FormUI";
 
 type Props = {
   profile: Profile;
@@ -24,6 +25,8 @@ export function EmailField({value, change, locked}: {value:string; change:(value
 const digits = (v:string) => v.replace(/\D/g,"").replace(/^91(?=\d{10}$)/,"").slice(0,10);
 
 export default function ProfileFields({profile:p, update, step, editing, same, toggleSame, run}:Props) {
+  const COLORS = useColors();
+  const s = useFormStyles();
   async function photo() {
     const result = await Picker.launchImageLibraryAsync({mediaTypes:["images"], allowsEditing:true, aspect:[1,1]});
     if (result.canceled) return;
@@ -41,7 +44,7 @@ export default function ProfileFields({profile:p, update, step, editing, same, t
     <View style={s.row}>
       <Pressable accessibilityRole="button" accessibilityLabel="Choose profile photo" onPress={()=>run(photo)} style={s.avatar}>
         {p.photo ? <Image source={{uri:"data:image/jpeg;base64,"+p.photo}} style={s.avatar}/> :
-          <Ionicons name="camera-outline" size={28} color="#79e6e3"/>}
+          <Ionicons name="camera-outline" size={28} color={COLORS.cyan}/>}
       </Pressable>
       <View style={{flex:1,alignItems:"flex-start"}}>
         <LinkButton title={p.photo ? "Change photo" : "Add profile photo"} onPress={()=>run(photo)}/>
@@ -84,7 +87,7 @@ export default function ProfileFields({profile:p, update, step, editing, same, t
       {["Car","Motorcycle","Scooter","Truck","Bus","Other"].map(type=>{
         const selected = p.vehicleType===type;
         return <Pressable key={type} accessibilityRole="radio" accessibilityState={{checked:selected}}
-          style={[s.chip,selected && {backgroundColor:"#204251",borderColor:"#72e7e1"}]}
+          style={[s.chip,selected && {backgroundColor:COLORS.tint,borderColor:COLORS.cyan}]}
           onPress={()=>update({vehicleType:type})}><Text style={selected?s.link:s.label}>{type}</Text></Pressable>;
       })}
     </View>
@@ -100,7 +103,7 @@ export default function ProfileFields({profile:p, update, step, editing, same, t
     <Field label="Permanent address" icon="home-outline" multiline maxLength={400} autoCapitalize="sentences"
       placeholder="Street, city, state and PIN code" value={p.permanentAddress} onChangeText={permanentAddress=>update({permanentAddress})}/>
     <Pressable accessibilityRole="checkbox" accessibilityState={{checked:same}} onPress={toggleSame} style={[s.row,{minHeight:44}]}>
-      <Ionicons name={same?"checkbox":"square-outline"} size={23} color="#72e7e1"/>
+      <Ionicons name={same?"checkbox":"square-outline"} size={23} color={COLORS.cyan}/>
       <Text style={[s.label,{flex:1}]}>Temporary address is the same</Text>
     </Pressable>
     {!same && <Field label="Temporary address" icon="location-outline" multiline maxLength={400} autoCapitalize="sentences"

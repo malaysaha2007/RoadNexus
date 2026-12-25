@@ -1,8 +1,8 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { type ComponentRef, useCallback, useContext, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS as C } from "@/constants/colors";
 import { api, failure } from "@/services/api";
 import { useLock } from "@/services/appLock";
 import { useInbox } from "@/services/inbox";
@@ -12,6 +12,8 @@ import ReportEditor from "@/components/report/ReportEditor";
 import RoadCamera from "@/components/report/RoadCamera";
 
 export default function ReportScreen() {
+  const C = useColors();
+  const s = useStyles();
   const { rows, refresh, unavailable } = useContext(Drafts);
   const { prompt } = useLock();
   const [camera, setCamera] = useState(false);
@@ -44,17 +46,17 @@ export default function ReportScreen() {
         <ReportEditor key={draft.id} draft={draft} done={()=>review()} />
       </> : <>
         <Pressable accessibilityRole="button" disabled={opening} style={s.hero} onPress={()=>setCamera(true)}>
-          <Ionicons name="scan-outline" size={30} color="#8eeaff" />
+          <Ionicons name="scan-outline" size={30} color={C.cyan} />
           <View style={{flex:1,gap:5}}>
             <Text style={s.title}>Scan with AI</Text>
             <Text style={s.copy}>Check for potholes, cracks, open manholes and possible collisions.</Text>
           </View>
-          <Ionicons name="chevron-forward" color={C.white} size={18}/>
+          <Ionicons name="chevron-forward" color={C.text} size={18}/>
         </Pressable>
         {unavailable && <Pressable onPress={refresh}><Text style={s.note}>Couldn’t load drafts. Tap to retry.</Text></Pressable>}
         {rows.length>0 && <Text style={s.section}>Awaiting review · {rows.length}</Text>}
         {rows.map(row=><Pressable key={row.id} style={s.row} disabled={opening} onPress={()=>open(row.id)}>
-          <Ionicons name={row.prototype_id?"hardware-chip-outline":"camera-outline"} color="#62d5ec" size={22}/>
+          <Ionicons name={row.prototype_id?"hardware-chip-outline":"camera-outline"} color={C.cyan} size={22}/>
           <View style={{flex:1,gap:4}}>
             <Text style={s.title}>{row.description ? row.incident_type : "Review photo"}</Text>
             <Text style={s.copy}>{row.prototype_id?"Prototype":"Phone"} · {new Date(row.captured_at).toLocaleString()}</Text>
@@ -71,13 +73,13 @@ export default function ReportScreen() {
     </ScrollView>
   </KeyboardAvoidingView>;
 }
-const s=StyleSheet.create({
+const useStyles=themedStyles(C => StyleSheet.create({
   body:{paddingHorizontal:20,paddingTop:18,paddingBottom:48},
-  hero:{flexDirection:"row",alignItems:"center",gap:14,padding:18,borderRadius:19,backgroundColor:"#11365a",borderColor:"#236187",borderWidth:1},
+  hero:{flexDirection:"row",alignItems:"center",gap:14,padding:18,borderRadius:19,backgroundColor:C.surfaceLight,borderColor:C.border,borderWidth:1},
   row:{flexDirection:"row",alignItems:"center",gap:12,backgroundColor:C.surface,borderRadius:14,padding:15,marginBottom:8},
-  title:{fontWeight:"700",fontSize:17,color:C.white},
-  copy:{color:"#c0d2ea",lineHeight:20,fontSize:14},
-  accent:{color:"#73deee",fontWeight:"600"},
-  section:{fontWeight:"700",fontSize:20,color:C.white,marginTop:26,marginBottom:9},
+  title:{fontWeight:"700",fontSize:17,color:C.text},
+  copy:{color:C.textSecondary,lineHeight:20,fontSize:14},
+  accent:{color:C.cyan,fontWeight:"600"},
+  section:{fontWeight:"700",fontSize:20,color:C.text,marginTop:26,marginBottom:9},
   note:{textAlign:"center",color:C.textSecondary,lineHeight:20,marginTop:22},
-});
+}));

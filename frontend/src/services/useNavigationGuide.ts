@@ -1,4 +1,7 @@
+import { Platform, Vibration } from "react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePreferences } from "./preferences";
+import { hazardPhrase, speechOptions } from "./voice";
 import * as Speech from "expo-speech";
 import { api } from "./api";
 import { guidance, locate, prepare, type Place, type Point, type Route, type Trip } from "./navigation";
@@ -35,7 +38,9 @@ export function useNavigationGuide(focused: boolean) {
   const [destination,setDestination] = useState<Place>();
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
-  const [voice,toggle] = useState(false);
+  const {data:prefs} = usePreferences();
+  const [override,toggle] = useState<boolean>();
+  const voice = override ?? prefs.voiceNavigation;
   const [speechError,setSpeechError] = useState(false);
   function setVoice(enabled: boolean) {
     setSpeechError(false);
@@ -85,8 +90,8 @@ export function useNavigationGuide(focused: boolean) {
     previous.current=undefined;
     setTrip(option);
   };
-  const cancel = () => { request.current++; setBusy(false); setError(""); };
-  const end = () => { cancel(); setOptions([]); setOrigin(undefined); setTrip(undefined); setDestination(undefined); start(false); setVoice(false); };
+  const cancel = useCallback(() => { request.current++; setBusy(false); setError(""); }, []);
+  const end = () => { cancel(); setOptions([]); setOrigin(undefined); setTrip(undefined); setDestination(undefined); start(false); toggle(undefined); };
 
   const alerts = useMemo(()=>{
     if (!trip) return road.snapshot?.alerts ?? [];
@@ -102,13 +107,22 @@ export function useNavigationGuide(focused: boolean) {
     : !reports.data ? "Route reports unavailable. Retrying…"
     : reports.data.expired ? "Route expired. Plan again to update hazards." : "";
 
+  const lastBuzz = useRef("");
+  useEffect(()=>{
+    const first=alerts[0];
+    if (Platform.OS==="web" || !active || (trip && !tracking) || !prefs.vibrationAlerts ||
+        !prefs.hazardAlerts || !first || first.meters>prefs.hazardDistance || first.id===lastBuzz.current) return;
+    lastBuzz.current=first.id;
+    Vibration.vibrate(220);
+  },[active,alerts,trip,tracking,prefs]);
   const lastTurn = useRef("");
   const lastAlert = useRef("");
-  const say = useCallback((text:string)=>{
+  const {voiceSpeed,voiceLanguage}=prefs;
+  const say = useCallback((text:string,language="English")=>{
     try {
-      Speech.speak(text,{language:"en-IN",onError:()=>setSpeechError(true)});
+      Speech.speak(text,{...speechOptions(language,voiceSpeed),onError:()=>setSpeechError(true)});
     } catch { setSpeechError(true); }
-  },[]);
+  },[voiceSpeed]);
   const audible = voice && active && (!trip || tracking);
   useEffect(()=>{
     if (!audible) return;
@@ -130,11 +144,11 @@ export function useNavigationGuide(focused: boolean) {
       }
     }
     const first = alerts[0];
-    if (road.voiceEnabled && first && first.meters <= 1000 && first.id !== lastAlert.current) {
+    if (road.voiceEnabled && prefs.voiceHazards && prefs.soundAlerts && prefs.hazardAlerts && first && first.meters <= prefs.hazardDistance && first.id !== lastAlert.current) {
       lastAlert.current=first.id;
-      say(first.title + " reported " + first.meters + (trip ? " metres ahead." : " metres away."));
+      say(hazardPhrase(voiceLanguage,first.title,first.meters,!!trip),voiceLanguage);
     }
-  },[audible,guide,alerts,road.voiceEnabled,trip,say]);
+  },[audible,guide,alerts,road.voiceEnabled,trip,say,prefs,voiceLanguage]);
   return {point,trip,origin,options,choose,destination,plan,cancel,end,busy,error,voice,setVoice,speechError,
     started,start,onRoute,weak,tracking,progress,guide,alerts,status,active};
 }

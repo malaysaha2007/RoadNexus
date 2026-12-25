@@ -1,8 +1,8 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { useInbox } from "@/services/inbox";
 import { useRecord } from "@/services/api";
 import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS } from "../../constants/colors";
 import type { HomeIcon } from "../../types/home";
 
 type ReadinessItem = {
@@ -12,6 +12,8 @@ type ReadinessItem = {
 };
 
 export default function SystemReadinessCard() {
+  const COLORS = useColors();
+  const styles = useStyles();
   const { ready, checked, offline, enabled } = useInbox();
   const {data,error} = useRecord<unknown[]>("/prototypes");
   const items: ReadinessItem[] = [
@@ -54,7 +56,7 @@ export default function SystemReadinessCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   card: {
     backgroundColor: COLORS.surfaceLight,
     borderColor: COLORS.border,
@@ -70,7 +72,7 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   title: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 11,
     fontWeight: "800",
     letterSpacing: 1.15,
@@ -87,7 +89,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 9,
-    backgroundColor: "#382F20",
+    backgroundColor: COLORS.successSurface,
   },
   previewDot: {
     width: 6,
@@ -119,7 +121,7 @@ const styles = StyleSheet.create({
     width: 31,
     height: 31,
     borderRadius: 10,
-    backgroundColor: "#103247",
+    backgroundColor: COLORS.tint,
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 7,
@@ -149,4 +151,4 @@ const styles = StyleSheet.create({
     fontSize: 9,
     lineHeight: 14,
   },
-});
+}));

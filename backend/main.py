@@ -9,6 +9,7 @@ import navigation
 import time
 import os
 import secrets
+from psycopg import OperationalError
 from psycopg.rows import dict_row
 from pg_config import connect
 import jwt
@@ -25,7 +26,8 @@ from pydantic import BaseModel, Field, model_validator
 JWT_KEY_FILE = Path(__file__).resolve().parent / ".jwt-key"
 app = FastAPI()
 app.add_middleware(CORSMiddleware, allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
-                   allow_credentials=True, allow_methods=["GET", "POST", "PUT"],
+                   allow_origins=[os.environ["ROADNEXUS_WEB_ORIGIN"]] if os.getenv("ROADNEXUS_WEB_ORIGIN") else [],
+                   allow_credentials=True, allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
                    allow_headers=["Authorization", "Content-Type", "X-RoadNexus-Web"])
 
 IDLE_SECONDS = 7 * 24 * 60 * 60
@@ -49,8 +51,13 @@ def signing_key():
 JWT_KEY = signing_key()
 
 def connection():
-    with connect(row_factory=dict_row, autocommit=True,
-                 options="-c search_path=roadnexus_app,public") as db:
+    # libpq applies the timeout separately to each resolved address.
+    try:
+        database = connect(row_factory=dict_row, autocommit=True, connect_timeout=4,
+                           options="-c search_path=roadnexus_app,public")
+    except OperationalError as exc:
+        raise HTTPException(503, "Database unavailable. Please retry.") from exc
+    with database as db:
         yield db
 
 
@@ -295,11 +302,14 @@ class Settings(BaseModel):
     vibrationAlerts: bool = True
     nearbyVehicleAlerts: bool = True
     anonymousSharing: bool = True
-    hazardDistance: Literal[500, 1000, 2000] = 500
+    hazardDistance: Literal[500, 1000, 2000, 2500, 5000] = 500
     appearance: Literal["Light", "Dark", "System"] = "Dark"
     mapAppearance: Literal["Light", "Dark"] = "Dark"
     units: Literal["Metric", "Imperial"] = "Metric"
     peerVisible: bool = True
+    voiceLanguage: Literal["English", "Hindi", "Bengali"] = "English"
+    voiceSpeed: Literal["Slow", "Normal", "Fast"] = "Normal"
+    textSize: Literal["Standard", "Large"] = "Standard"
     voiceNavigation: bool = False
     voiceHazards: bool = True
     criticalOnly: bool = False

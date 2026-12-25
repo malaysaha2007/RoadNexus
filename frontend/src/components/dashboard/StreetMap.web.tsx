@@ -1,3 +1,4 @@
+import { useColors } from "@/services/appTheme";
 import { useEffect, useRef, useState } from "react";
 import type * as Leaflet from "leaflet";
 import type { Pair } from "@/services/navigation";
@@ -7,6 +8,7 @@ import "./streetMap.css";
 const tiles = process.env.EXPO_PUBLIC_MAP_TILES || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 export default function StreetMap({latitude,longitude,path,alternatives,alerts,tracking,target,onPin}: StreetMapProps) {
+  const colors=useColors();
   const pins = JSON.stringify(alerts.map(a=>[a.latitude,a.longitude,a.id,a.title]));
   const host = useRef<HTMLDivElement>(null);
   const [scene, setScene] = useState<{ L: typeof Leaflet; map: Leaflet.Map }>();
@@ -85,14 +87,14 @@ export default function StreetMap({latitude,longitude,path,alternatives,alerts,t
     return ()=>{ markers.remove(); };
   },[scene,pins]);
 
-  return <div style={{height:"100%",width:"100%",position:"relative",isolation:"isolate",background:"#101931"}}>
+  return <div style={{height:"100%",width:"100%",position:"relative",isolation:"isolate",background:colors.background}}>
     <style>{`
-      .rn-street.leaflet-container{background:#101931;font-family:system-ui,sans-serif}
-      .rn-street .leaflet-tile-pane{filter:invert(1) hue-rotate(255deg) saturate(.92) brightness(1.5) contrast(.89)}
-      .rn-street .leaflet-bar a{background:#0a1236;color:white;border-color:#334369;width:40px;height:40px;line-height:40px}
-      .rn-street .leaflet-bar{border-radius:16px;overflow:hidden;border:1px solid #35456a}
-      .rn-street .leaflet-control-attribution{background:#0b1435df;color:#ddd;font-size:10px}
-      .rn-street .leaflet-control-attribution a{color:#bde4ff}
+      .rn-street.leaflet-container{background:${colors.background};font-family:system-ui,sans-serif}
+      .rn-street .leaflet-tile-pane{filter:${colors.light?"none":"invert(1) hue-rotate(255deg) saturate(.92) brightness(1.5) contrast(.89)"}}
+      .rn-street .leaflet-bar a{background:${colors.surface};color:${colors.text};border-color:${colors.border};width:40px;height:40px;line-height:40px}
+      .rn-street .leaflet-bar{border-radius:16px;overflow:hidden;border:1px solid ${colors.border}}
+      .rn-street .leaflet-control-attribution{background:${colors.surface};color:${colors.textSecondary};font-size:10px}
+      .rn-street .leaflet-control-attribution a{color:${colors.highlight}}
       .rn-street .rn-hazard,.rn-street .rn-end,.rn-street .rn-gps{
         display:grid;place-items:center;color:#180f21;font-size:14px;font-weight:bold;
         background:#ffad47;border:2px solid #fff;border-radius:50%;box-sizing:border-box;box-shadow:0 2px 8px #03082199}
@@ -100,6 +102,6 @@ export default function StreetMap({latitude,longitude,path,alternatives,alerts,t
       .rn-street .rn-gps{background:#3478ff;box-shadow:0 0 0 10px #337bff55}
     `}</style>
     <div ref={host} className="rn-street" style={{height:"100%",width:"100%"}}/>
-    {failed && <div style={{position:"absolute",top:8,left:8,zIndex:1000,background:"#101931",padding:8,color:"white"}}>Street tiles unavailable</div>}
+    {failed && <div style={{position:"absolute",top:8,left:8,zIndex:1000,background:colors.background,padding:8,color:colors.text}}>Street tiles unavailable</div>}
   </div>;
 }

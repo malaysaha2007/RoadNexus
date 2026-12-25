@@ -1,18 +1,18 @@
-import { useColorScheme, Pressable, Switch, Text, View } from "react-native";
+import { useColors } from "@/services/appTheme";
+import { Pressable, Switch, Text, View } from "react-native";
 import type { ReactNode } from "react";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { usePreferences, type Preferences } from "@/services/preferences";
 
 export function usePalette() {
-  const {data} = usePreferences();
-  const system = useColorScheme();
-  const light = data.appearance === "Light" || (data.appearance === "System" && system === "light");
-  return light ? {bg:"#EDF1F2",card:"#FFFFFF",line:"#DAE2E4",text:"#101B25",muted:"#536570",accent:"#116F62",tint:"#DFF2EC",warn:"#80541D",red:"#AA313D",light}
-    : {bg:"#10151D",card:"#1B2430",line:"#303D49",text:"#F2F5F6",muted:"#ABB8C4",accent:"#5BD6B7",tint:"#203D3B",warn:"#E6AD63",red:"#EF7575",light};
+  const c=useColors();
+  return {bg:c.background,card:c.surface,line:c.border,text:c.text,muted:c.textSecondary,
+    accent:c.highlight,tint:c.tint,warn:c.orange,red:c.red,light:c.light};
 }
 export function Label({children,small=false,bold=false,color}:{children:ReactNode;small?:boolean;bold?:boolean;color?:string}) {
   const p=usePalette();
-  return <Text style={{color:color || (small?p.muted:p.text),fontSize:small?13:16,lineHeight:small?19:23,fontWeight:bold?"700":"400"}}>{children}</Text>;
+  const large=usePreferences().data.textSize==="Large";
+  return <Text style={{color:color || (small?p.muted:p.text),fontSize:(small?13:16)+(large?3:0),lineHeight:(small?19:23)+(large?4:0),fontWeight:bold?"700":"400"}}>{children}</Text>;
 }
 export function Group({title,children}:{title:string;children:ReactNode}) {
   const p=usePalette();
@@ -27,13 +27,13 @@ export function Row({title,detail,onPress,trailing,danger=false,icon}:{title:str
 }
 type BoolKey = {[K in keyof Preferences]:Preferences[K] extends boolean ? K:never}[keyof Preferences];
 export function Toggle({field,title,detail}:{field:BoolKey;title:string;detail?:string}) {
-  const {data,change,status}=usePreferences();
-  return <Row title={title} detail={detail} trailing={<Switch accessibilityLabel={title} value={data[field]} disabled={status!=="ready"} trackColor={{true:"#35BCA4",false:"#66737E"}} onValueChange={v=>void change(field,v)}/>}/>;
+  const {data,change,editable}=usePreferences();
+  return <Row title={title} detail={detail} trailing={<Switch accessibilityLabel={title} value={data[field]} disabled={!editable} trackColor={{true:"#35BCA4",false:"#66737E"}} onValueChange={v=>void change(field,v)}/>}/>;
 }
-export function Choice({title,field,options}:{title:string;field:"appearance"|"mapAppearance"|"hazardDistance"|"units";options:(string|number)[]}) {
-  const p=usePalette(),{data,change,status}=usePreferences();
+export function Choice({title,field,options}:{title:string;field:"appearance"|"mapAppearance"|"hazardDistance"|"units"|"voiceLanguage"|"voiceSpeed"|"textSize";options:(string|number)[]}) {
+  const p=usePalette(),{data,change,editable}=usePreferences();
   return <View style={{paddingVertical:14,gap:10}}><Label bold>{title}</Label><View style={{flexDirection:"row",gap:6}}>
-    {options.map(v=>{const active=data[field]===v;return <Pressable key={v} accessibilityRole="radio" accessibilityState={{checked:active}} disabled={status!=="ready"} onPress={()=>void change(field,v)} style={{flex:1,alignItems:"center",justifyContent:"center",minHeight:44,borderRadius:10,backgroundColor:active?p.tint:p.bg,borderWidth:1,borderColor:active?p.accent:p.line}}>
+    {options.map(v=>{const active=data[field]===v;return <Pressable key={v} accessibilityRole="radio" accessibilityState={{checked:active}} disabled={!editable} onPress={()=>void change(field,v)} style={{flex:1,alignItems:"center",justifyContent:"center",minHeight:44,borderRadius:10,backgroundColor:active?p.tint:p.bg,borderWidth:1,borderColor:active?p.accent:p.line}}>
       <Label small bold color={active?p.accent:p.muted}>{typeof v==="number"?(v===500?"500 m":v/1000+" km"):v}</Label></Pressable>;})}</View></View>;
 }
 export function Metrics({items}:{items:[string,string][]}) {

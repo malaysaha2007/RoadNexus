@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -5,10 +6,12 @@ import { router, useFocusEffect } from "expo-router";
 import { useAccount, useRecord } from "../services/api";
 import { initialProfile, type StoredProfile } from "../types/profile";
 import AccountGate from "../components/auth/AccountGate";
-import { LinkButton, s } from "../components/auth/FormUI";
+import { LinkButton, useFormStyles } from "../components/auth/FormUI";
 import RoadHeader from "../components/auth/RoadHeader";
 
 function Detail({ label, value }: { label: string; value: string }) {
+  const styles = useStyles();
+  const s = useFormStyles();
   return <View style={{ gap: 4 }}>
     <Text style={s.copy}>{label}</Text>
     <Text selectable style={styles.value}>{value || "Not provided"}</Text>
@@ -21,6 +24,9 @@ function back() {
 }
 
 export default function ProfileScreen() {
+  const COLORS = useColors();
+  const styles = useStyles();
+  const s = useFormStyles();
   const email = useAccount();
   const { data, setData, error, retry } = useRecord<StoredProfile | null>("/profile");
   const [editing, setEditing] = useState(false);
@@ -55,14 +61,14 @@ export default function ProfileScreen() {
         <View style={s.body}>
           <View style={styles.toolbar}>
             <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={back} hitSlop={8} style={s.row}>
-              <Ionicons name="arrow-back" size={22} color="#e5edff"/>
+              <Ionicons name="arrow-back" size={22} color={COLORS.text}/>
               <Text style={styles.heading}>My profile</Text>
             </Pressable>
             <Pressable accessibilityRole="button" style={[s.chip, s.row]} onPress={() => {
               setSaved(false);
               setEditing(true);
             }}>
-              <Ionicons name="pencil-outline" size={16} color="#76e5e4"/>
+              <Ionicons name="pencil-outline" size={16} color={COLORS.cyan}/>
               <Text style={s.link}>Edit</Text>
             </Pressable>
           </View>
@@ -71,7 +77,7 @@ export default function ProfileScreen() {
             <View style={s.row}>
               {profile.photo
                 ? <Image accessibilityLabel="Profile photo" source={{ uri: "data:image/jpeg;base64," + profile.photo }} style={s.avatar}/>
-                : <View style={s.avatar}><Ionicons name="person-outline" size={30} color="#79e6e3"/></View>}
+                : <View style={s.avatar}><Ionicons name="person-outline" size={30} color={COLORS.cyan}/></View>}
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={styles.heading}>{data?.name || "Name not provided"}</Text>
                 <Text selectable style={s.copy}>{email}</Text>
@@ -109,9 +115,9 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   toolbar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
-  heading: { fontSize: 20, fontWeight: "700", color: "#f6f9ff" },
-  value: { fontSize: 16, lineHeight: 23, color: "#e5edff" },
-  contact: { gap: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: "#2d4162" },
-});
+  heading: { fontSize: 20, fontWeight: "700", color: COLORS.text },
+  value: { fontSize: 16, lineHeight: 23, color: COLORS.text },
+  contact: { gap: 4, paddingTop: 10, borderTopWidth: 1, borderTopColor: COLORS.border },
+}));

@@ -26,12 +26,11 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
+# OS metadata
 .DS_Store
+Thumbs.db
+Desktop.ini
 *.pem
-
-# local env files
-.env*.local
 
 # typescript
 *.tsbuildinfo
@@ -43,7 +42,7 @@ example
 /android
 
 __pycache__/
-database/*.sqlite3*
+/database/postgres/
 *.log
 backend/.gmail*
 
@@ -56,6 +55,10 @@ backend/models/*.onnx
 venv/
 *.pyc
 .pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+coverage/
 
 # Node.js and Expo
 build/
@@ -89,9 +92,9 @@ pgpass.conf
 
 
 # IDE
-.vscode/
+.vscode/*
+!/.vscode/extensions.json
+!/.vscode/settings.json
+.claude/settings.local.json
 .idea/
 .venv/
-
-# Local encrypted JWT signing key
-backend/.jwt-key

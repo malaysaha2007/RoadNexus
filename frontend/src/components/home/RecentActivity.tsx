@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import {
   ActivityIndicator,
   Pressable,
@@ -8,7 +9,6 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 
-import { COLORS } from "@/constants/colors";
 
 export type ActivityEntry = {
   id: number;
@@ -81,6 +81,8 @@ export default function RecentActivity({
   error,
   onRetry,
 }: Props) {
+  const COLORS = useColors();
+  const styles = useStyles();
   const preview = items?.slice(0, 3) ?? [];
 
   return (
@@ -227,7 +229,7 @@ export default function RecentActivity({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   card: {
     backgroundColor: COLORS.surface,
     borderWidth: 1,
@@ -253,7 +255,7 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: 13,
-    backgroundColor: "#153247",
+    backgroundColor: COLORS.tint,
     justifyContent: "center",
     alignItems: "center",
   },
@@ -263,7 +265,7 @@ const styles = StyleSheet.create({
   },
 
   title: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 13,
     fontWeight: "700",
   },
@@ -293,7 +295,7 @@ const styles = StyleSheet.create({
   },
 
   stateTitle: {
-    color: COLORS.white,
+    color: COLORS.text,
     fontSize: 13,
     fontWeight: "700",
   },
@@ -350,4 +352,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "800",
   },
-});
+}));

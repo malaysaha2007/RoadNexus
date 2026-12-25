@@ -1,7 +1,7 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { Ionicons } from "@expo/vector-icons";
 import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useState } from "react";
-import { COLORS as C } from "@/constants/colors";
 import SharePrivacyCard from "@/components/help/SharePrivacyCard";
 import { buildHelpShareMessage, type HelpShareOptions } from "@/services/helpSharing";
 import type { StoredProfile } from "@/types/profile";
@@ -34,6 +34,7 @@ function formatDate(value: string) {
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
+  const styles = useStyles();
   return (
     <View style={styles.detailRow}>
       <Text style={styles.detailLabel}>{label}</Text>
@@ -43,6 +44,8 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 export default function HelpRequestDetailModal({ request, onClose, sosMessage, shareOptions, onShareOptionsChange, profile }: Props) {
+  const C = useColors();
+  const styles = useStyles();
   const [actionError, setActionError] = useState("");
   if (!request) return null;
 
@@ -202,48 +205,48 @@ export default function HelpRequestDetailModal({ request, onClose, sosMessage, s
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(C => StyleSheet.create({
   modalRoot: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(2, 8, 20, 0.62)" },
   backdrop: StyleSheet.absoluteFill,
   sheet: { height: "86%", maxHeight: "86%", backgroundColor: C.background, borderTopLeftRadius: 25, borderTopRightRadius: 25, borderWidth: 1, borderColor: C.border, paddingHorizontal: 20, paddingTop: 11, paddingBottom: 12 },
-  handle: { width: 42, height: 4, borderRadius: 3, backgroundColor: "#53647B", alignSelf: "center", marginBottom: 18 },
+  handle: { width: 42, height: 4, borderRadius: 3, backgroundColor: C.surfaceLight, alignSelf: "center", marginBottom: 18 },
   header: { flexDirection: "row", alignItems: "center", gap: 11, marginBottom: 15 },
   headerIcon: { width: 44, height: 44, borderRadius: 13, backgroundColor: C.surfaceLight, alignItems: "center", justifyContent: "center" },
   headerCopy: { flex: 1, minWidth: 0, gap: 3 },
   eyebrow: { color: C.cyan, fontSize: 9, fontWeight: "900", letterSpacing: 1.1 },
-  title: { color: C.white, fontSize: 17, fontWeight: "900" },
+  title: { color: C.text, fontSize: 17, fontWeight: "900" },
   closeButton: { width: 36, height: 36, borderRadius: 11, backgroundColor: C.surface, alignItems: "center", justifyContent: "center" },
   scroll: { flex: 1, minHeight: 0 },
   scrollContent: { paddingBottom: 26, gap: 13 },
-  savedBanner: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#103447", borderColor: "#1B5367", borderWidth: 1, borderRadius: 14, padding: 12 },
-  savedIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: "#164257", alignItems: "center", justifyContent: "center" },
+  savedBanner: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.tint, borderColor: C.border, borderWidth: 1, borderRadius: 14, padding: 12 },
+  savedIcon: { width: 34, height: 34, borderRadius: 10, backgroundColor: C.tint, alignItems: "center", justifyContent: "center" },
   savedCopy: { flex: 1, gap: 3 },
-  savedTitle: { color: C.white, fontSize: 12, fontWeight: "800" },
-  savedSubtitle: { color: "#A9C8D8", fontSize: 10 },
-  savedBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8, backgroundColor: "#164257" },
+  savedTitle: { color: C.text, fontSize: 12, fontWeight: "800" },
+  savedSubtitle: { color: C.textSecondary, fontSize: 10 },
+  savedBadge: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8, backgroundColor: C.tint },
   savedDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.cyan },
   savedBadgeText: { color: C.cyan, fontSize: 8, fontWeight: "900" },
   section: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: 15, padding: 13, gap: 9 },
   sectionLabel: { color: C.cyan, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
   detailRow: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 },
   detailLabel: { color: C.textSecondary, fontSize: 11, fontWeight: "600", flex: 0.9 },
-  detailValue: { color: C.white, fontSize: 11, fontWeight: "700", flex: 1.4, textAlign: "right" },
-  description: { color: C.white, fontSize: 12, lineHeight: 19 },
+  detailValue: { color: C.text, fontSize: 11, fontWeight: "700", flex: 1.4, textAlign: "right" },
+  description: { color: C.text, fontSize: 12, lineHeight: 19 },
   locationValue: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  locationText: { color: C.white, fontSize: 12, lineHeight: 18, flex: 1 },
+  locationText: { color: C.text, fontSize: 12, lineHeight: 18, flex: 1 },
   coordinatesCard: { backgroundColor: C.background, borderRadius: 11, padding: 11, gap: 9 },
   coordinateRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
   coordinateLabel: { color: C.textSecondary, fontSize: 10 },
-  coordinateValue: { color: C.white, fontSize: 11, fontWeight: "700" },
+  coordinateValue: { color: C.text, fontSize: 11, fontWeight: "700" },
   coordinateDivider: { height: 1, backgroundColor: C.border },
   mutedText: { color: C.textSecondary, fontSize: 11, lineHeight: 17 },
   actionRow: { flexDirection: "row", gap: 9 },
-  actionButton: { minHeight: 43, flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 12, borderWidth: 1, borderColor: "#1B5367", backgroundColor: "#0E2C40", paddingHorizontal: 9 },
+  actionButton: { minHeight: 43, flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderRadius: 12, borderWidth: 1, borderColor: C.border, backgroundColor: C.tint, paddingHorizontal: 9 },
   actionButtonText: { color: C.cyan, fontSize: 10, fontWeight: "800" },
-  actionError: { color: "#FCA5A5", fontSize: 10, lineHeight: 15 },
-  notice: { flexDirection: "row", alignItems: "flex-start", gap: 9, backgroundColor: "#382D1B", borderRadius: 13, padding: 12 },
-  noticeText: { color: "#F2D59A", fontSize: 10, lineHeight: 16, flex: 1 },
+  actionError: { color: C.red, fontSize: 10, lineHeight: 15 },
+  notice: { flexDirection: "row", alignItems: "flex-start", gap: 9, backgroundColor: C.successSurface, borderRadius: 13, padding: 12 },
+  noticeText: { color: C.text, fontSize: 10, lineHeight: 16, flex: 1 },
   closeAction: { minHeight: 48, borderRadius: 13, backgroundColor: C.primary, alignItems: "center", justifyContent: "center", marginTop: 11 },
-  closeActionText: { color: C.white, fontSize: 13, fontWeight: "900" },
+  closeActionText: { color: C.text, fontSize: 13, fontWeight: "900" },
   pressed: { opacity: 0.78 },
-});
+}));

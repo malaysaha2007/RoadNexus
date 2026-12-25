@@ -1,3 +1,4 @@
+import { useColors } from "@/services/appTheme";
 import { Image } from "expo-image";
 import { StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
@@ -26,11 +27,12 @@ const art = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`
 </svg>`);
 
 export default function RoadHeader({ compact }: { compact: boolean }) {
+  const COLORS = useColors();
   return <View style={{height: compact ? 86 : 156, justifyContent: "center", overflow: "hidden"}}>
     <Image source={{uri:art}} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="right center" />
     <View style={{flexDirection:"row", alignItems:"center", paddingHorizontal:22, gap:9}}>
-      <Ionicons name="navigate-circle" size={34} color="#74edeb" />
-      <Text style={{fontSize:23, letterSpacing:-0.9, fontWeight:"800", color:"white"}}>RoadNexus</Text>
+      <Ionicons name="navigate-circle" size={34} color={COLORS.cyan} />
+      <Text style={{fontSize:23, letterSpacing:-0.9, fontWeight:"800", color:COLORS.onSolid}}>RoadNexus</Text>
     </View>
   </View>;
 }

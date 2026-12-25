@@ -1,3 +1,4 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { useCallback, useState } from "react";
 import {
   View,
@@ -5,25 +6,22 @@ import {
   StyleSheet,
   RefreshControl,
 } from "react-native";
-import { StatusBar } from "expo-status-bar";
 
-import { COLORS } from "@/constants/colors";
 import { QUICK_ACTIONS } from "@/constants/homeData";
 import { useRecord } from "@/services/api";
 import type { StoredProfile } from "@/types/profile";
 
 import HomeHeader from "@/components/home/HomeHeader";
 import SectionHeader from "@/components/home/SectionHeader";
-import SystemReadinessCard from "@/components/home/SystemReadinessCard";
 import VehicleCard from "@/components/home/VehicleCard";
-import SafetyAlertCard from "@/components/home/SafetyAlertCard";
 import QuickActionCard from "@/components/home/QuickActionCard";
-import NetworkCard from "@/components/home/NetworkCard";
 import RecentActivity, {
   type ActivityEntry,
 } from "@/components/home/RecentActivity";
 
 export default function HomeScreen() {
+  const COLORS = useColors();
+  const styles = useStyles();
   const {
     data: profileData,
     error: profileError,
@@ -55,7 +53,6 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <StatusBar style="light" />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -72,8 +69,6 @@ export default function HomeScreen() {
       >
         <HomeHeader profile={profileData} />
 
-        <SystemReadinessCard />
-
         <SectionHeader
           title="YOUR VEHICLE"
           subtitle="Vehicle profile and telemetry status"
@@ -83,13 +78,6 @@ export default function HomeScreen() {
           data={profileData}
           error={profileError}
         />
-
-        <SectionHeader
-          title="ROAD SAFETY"
-          subtitle="Hazard monitoring and nearby alerts"
-        />
-
-        <SafetyAlertCard />
 
         <SectionHeader
           title="QUICK ACTIONS"
@@ -104,13 +92,6 @@ export default function HomeScreen() {
             />
           ))}
         </View>
-
-        <SectionHeader
-          title="V2V NETWORK"
-          subtitle="Cooperative vehicle communication"
-        />
-
-        <NetworkCard />
 
         <SectionHeader
           title="RECENT ACTIVITY"
@@ -130,7 +111,7 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.background,
@@ -151,4 +132,4 @@ const styles = StyleSheet.create({
   footer: {
     height: 14,
   },
-});
+}));

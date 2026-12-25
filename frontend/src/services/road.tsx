@@ -17,8 +17,8 @@ export function distance(meters: number) {
 
 const RoadContext = createContext<ReturnType<typeof useRoadFeed> | null>(null);
 
-export function RoadProvider({ children }: { children: ReactNode }) {
-  const road = useRoadFeed();
+export function RoadProvider({ children, active }: { children: ReactNode; active: boolean }) {
+  const road = useRoadFeed(active);
   return <RoadContext.Provider value={road}>{children}</RoadContext.Provider>;
 }
 
@@ -28,14 +28,14 @@ export function useRoad() {
   return road;
 }
 
-function useRoadFeed() {
+function useRoadFeed(active: boolean) {
   const [snapshot, setSnapshot] = useState<Snapshot & { updated: number }>();
   const [failed, fail] = useState(false);
   const gps = useInbox();
   const point = gps.point;
   const {data: prefs,status} = usePreferences();
   const broadcast = (status === "ready" || status === "saving") && prefs.peerVisible;
-  const ready = gps.ready && !!point;
+  const ready = active && gps.ready && !!point;
   const latest = useRef(point);
   useEffect(() => { latest.current = point; }, [latest, point]);
 
@@ -81,6 +81,6 @@ function useRoadFeed() {
     : !snapshot ? "Checking nearby reports…"
     : snapshot.alerts.length ? "Based on active reports, distance and hazard type."
     : "No active reports nearby. Road conditions are unknown.";
-  return { snapshot: ready ? snapshot : undefined, message, failed,
-    voiceEnabled: gps.enabled, point: ready ? point : undefined };
+  return { snapshot: ready && snapshot ? (prefs.nearbyVehicleAlerts ? snapshot : {...snapshot,peers:[]}) : undefined, message, failed,
+    broadcast, voiceEnabled: gps.enabled, point: ready ? point : undefined };
 }

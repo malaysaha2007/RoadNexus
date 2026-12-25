@@ -1,7 +1,7 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { useEffect, useState } from "react";
 import { Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { File } from "expo-file-system";
-import { COLORS as C } from "@/constants/colors";
 import { api, failure, notify } from "@/services/api";
 import type { Draft } from "@/services/drafts";
 import type { IncidentType, ReportLocation } from "@/types/report";
@@ -16,6 +16,8 @@ import SubmitReportButton from "./SubmitReportButton";
 
 type Props = { draft?: Draft; done: () => void };
 export default function ReportEditor({ draft, done }: Props) {
+  const C = useColors();
+  const s = useStyles();
   const [type, setType] = useState<IncidentType | null>(draft?.incident_type ?? null);
   const [severity,setSeverity] = useState<Severity | null>(draft?.severity ?? null);
   const [description, setDescription] = useState(draft?.description ?? "");
@@ -106,20 +108,20 @@ export default function ReportEditor({ draft, done }: Props) {
     {draft && <>
       <Pressable style={s.link} onPress={()=>save("edit")}><Text style={s.accent}>Save edits for later</Text></Pressable>
       <Pressable style={s.link} onPress={()=>confirm ? save("discard") : setConfirm(true)}>
-        <Text style={{color:"#ffa3a3"}}>{confirm ? "Tap again to delete this draft and photo" : "Discard draft"}</Text>
+        <Text style={{color:C.red}}>{confirm ? "Tap again to delete this draft and photo" : "Discard draft"}</Text>
       </Pressable>
       {confirm && <Pressable style={s.link} onPress={()=>setConfirm(false)}><Text style={s.copy}>Cancel deletion</Text></Pressable>}
     </>}
   </View>;
 }
-const s = StyleSheet.create({
+const useStyles = themedStyles(C => StyleSheet.create({
   panel:{backgroundColor:C.surface,borderRadius:18,padding:16,gap:10},
-  title:{color:C.white,fontSize:19,fontWeight:"700"},
-  heading:{color:C.white,fontWeight:"700",fontSize:17,marginTop:25,marginBottom:14},
-  photo:{height:258,borderRadius:12,backgroundColor:"#030b19"},
-  copy:{color:"#bdcce1",lineHeight:20},
-  label:{color:"#bdcce1",marginTop:16,marginBottom:7},
-  accent:{color:"#62d5ec",fontWeight:"600"},
-  input:{backgroundColor:C.surface,borderColor:C.border,borderWidth:1,padding:14,borderRadius:12,color:C.white,fontSize:16},
+  title:{color:C.text,fontSize:19,fontWeight:"700"},
+  heading:{color:C.text,fontWeight:"700",fontSize:17,marginTop:25,marginBottom:14},
+  photo:{height:258,borderRadius:12,backgroundColor:C.background},
+  copy:{color:C.textSecondary,lineHeight:20},
+  label:{color:C.textSecondary,marginTop:16,marginBottom:7},
+  accent:{color:C.cyan,fontWeight:"600"},
+  input:{backgroundColor:C.surface,borderColor:C.border,borderWidth:1,padding:14,borderRadius:12,color:C.text,fontSize:16},
   link:{paddingVertical:15,alignItems:"center"},
-});
+}));

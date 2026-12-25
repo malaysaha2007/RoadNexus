@@ -5,11 +5,12 @@ Open two Windows terminals in the RoadNexus folder. Keep both open while using t
 ## Terminal 1 · FastAPI
 
 ```powershell
-cd backend
-.\venv\Scripts\python.exe -m uvicorn main:app --host 0.0.0.0 --port 8010
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
-Check http://127.0.0.1:8010/health. The API connects to local PostgreSQL 18 on port 5432 using the roadnexus_api role and Windows-encrypted backend/.pg-app.bin. Run it under the Windows account that performed the migration. The frontend expects port 8010.
+The launcher uses the backend virtual environment. If the API is already running, it checks the existing server and exits. Check http://127.0.0.1:8010/health. The API reads DATABASE_URL from backend/.env for Neon PostgreSQL. Keep that file private. Run the server under the Windows account that created the encrypted JWT and Gmail files. The frontend expects port 8010.
+
+For web development, use http://localhost:8081. To open Expo web over a trusted LAN, set ROADNEXUS_WEB_ORIGIN in backend/.env to the exact browser origin (for example, http://192.168.1.10:8081 without a trailing slash) and restart FastAPI. For Expo Go, test http://<PC-Wi-Fi-IP>:8010/health from the phone on the same Wi-Fi.
 
 ## Terminal 2 · Expo
 
@@ -70,9 +71,9 @@ See [Reporting setup and testing](REPORTING.md) for the one-time reporting migra
 
 ## Map navigation
 
-Restart the API and Metro after updating dependencies. Use Expo Go for testing. For custom Android builds set GOOGLE_MAPS_API_KEY to a restricted Maps SDK for Android key before building. Rebuild clients that lack react-native-maps. The dashboard map opens without a destination and uses the existing 5 km feed. Tap the expand icon or Drive mode for the full map. Select **Where to?**, use current location or search for an origin, confirm a destination, then preview the route. JBP and BWN are shortcuts for Jabalpur and Bardhaman. Use **Route info** to inspect upcoming maneuvers and tap the hazard count to inspect reports. The speaker starts muted. The road alert setting also controls spoken hazard warnings.
+Restart the API and Metro after updating dependencies. Use Expo Go for testing. For custom Android builds set GOOGLE_MAPS_API_KEY to a restricted Maps SDK for Android key before building. Rebuild clients that lack react-native-maps. Tap **Drive Mode** at the top right of Home for the fullscreen map and 5 km hazard feed. Open **Radar** for peer radar, safety details and nearby alerts. **Exit** ends guidance and returns to Home. Dashboard shows personal activity. Select **Where to?**, use current location or search for an origin, confirm a destination, then preview the route. JBP and BWN are shortcuts for Jabalpur and Bardhaman. Use **Route info** to inspect upcoming maneuvers and tap the hazard count to inspect reports. The speaker starts muted. The road alert setting also controls spoken hazard warnings.
 
-Navigation uses foreground GPS while Dashboard is active. If you leave the route, use **Route from here** to request new directions. Distances and arrival times are estimates without live traffic. Reports within 60 m of the road line can include side roads. The server polls no external routing service during guidance. The app refreshes route reports from the local API every 15 seconds. A single API worker keeps up to 32 route geometries in memory. Replan after server restart, eviction or 15 minutes without a route report request.
+Navigation and peer radar run while Drive Mode is active. The notification service still uses foreground location outside Drive Mode. If you leave the route, use **Route from here** to request new directions. Distances and arrival times are estimates without live traffic. Reports within 60 m of the road line can include side roads. The server polls no external routing service during guidance. The app refreshes route reports from the local API every 15 seconds. A single API worker keeps up to 32 route geometries in memory. Replan after server restart, eviction or 15 minutes without a route report request.
 
 The default services are for light development use. Android uses Google Maps and iOS uses Apple Maps. The web map requests visible tiles from [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/). The API sends submitted place searches to [Nominatim](https://operations.osmfoundation.org/policies/nominatim/) and driving endpoints to [OSRM](https://routing.openstreetmap.de/about.html). For deployment, configure a suitable provider using EXPO_PUBLIC_MAP_TILES (XYZ template), ROADNEXUS_SEARCH_URL (Nominatim search endpoint) and ROADNEXUS_ROUTER_URL (OSRM route endpoint through /route/v1/driving). Update attribution and disclosures when changing providers.
 

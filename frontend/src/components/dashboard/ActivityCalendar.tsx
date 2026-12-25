@@ -1,7 +1,7 @@
+import { themedStyles, useColors } from "@/services/appTheme";
 import { useState } from "react";
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { COLORS } from "@/constants/colors";
 import type { useActivity } from "@/services/activity";
 
 type Entries = ReturnType<typeof useActivity>["activities"];
@@ -14,6 +14,8 @@ const slots = [
 ];
 
 export default function ActivityCalendar({ entries, total }: { entries: Entries; total: number }) {
+  const COLORS = useColors();
+  const s = useStyles();
   const [selection, select] = useState<number>();
   const [today] = useState(() => Date.now());
   const days = new Map<number, { reports: number; help: number }>();
@@ -62,7 +64,7 @@ export default function ActivityCalendar({ entries, total }: { entries: Entries;
               accessibilityLabel={step === 1 ? "Previous active month" : "Next active month"}
               style={s.arrow} onPress={() => select(target)}>
               <Ionicons name={step === 1 ? "chevron-back" : "chevron-forward"} size={20}
-                color={target === undefined ? COLORS.border : COLORS.white} />
+                color={target === undefined ? COLORS.border : COLORS.text} />
             </Pressable>
           );
         })}
@@ -113,21 +115,21 @@ export default function ActivityCalendar({ entries, total }: { entries: Entries;
   );
 }
 
-const s = StyleSheet.create({
+const useStyles = themedStyles(COLORS => StyleSheet.create({
   panel: { backgroundColor: COLORS.surface, borderRadius: 22, paddingHorizontal: 14, paddingVertical: 18 },
-  heading: { color: COLORS.white, fontSize: 18, fontWeight: "600", marginHorizontal: 4, marginBottom: 8 },
+  heading: { color: COLORS.text, fontSize: 18, fontWeight: "600", marginHorizontal: 4, marginBottom: 8 },
   row: { flexDirection: "row", alignItems: "center" },
-  month: { flex: 1, color: "#67E8F9", fontWeight: "600", fontSize: 15, paddingVertical: 10, paddingLeft: 4 },
+  month: { flex: 1, color: COLORS.cyan, fontWeight: "600", fontSize: 15, paddingVertical: 10, paddingLeft: 4 },
   arrow: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
   week: { flex: 1, textAlign: "center", color: COLORS.textSecondary, fontSize: 12, paddingVertical: 8 },
   cell: { flex: 1, minHeight: 42, alignItems: "center", justifyContent: "center" },
   date: { color: COLORS.textSecondary, fontSize: 14, textAlign: "center", width: "94%", maxWidth: 40, paddingVertical: 8, borderRadius: 12, overflow: "hidden" },
-  active: { color: "#67E8F9", backgroundColor: "#134357", fontWeight: "700" },
-  chosen: { color: COLORS.background, backgroundColor: "#67E8F9" },
+  active: { color: COLORS.cyan, backgroundColor: COLORS.tint, fontWeight: "700" },
+  chosen: { color: COLORS.background, backgroundColor: COLORS.cyan },
   detail: { flexDirection: "row", flexWrap: "wrap", gap: 8, justifyContent: "space-between", backgroundColor: COLORS.surfaceLight, padding: 14, borderRadius: 14, marginTop: 12, marginBottom: 20 },
-  strong: { color: COLORS.white, fontSize: 14, fontWeight: "700" },
+  strong: { color: COLORS.text, fontSize: 14, fontWeight: "700" },
   note: { fontSize: 13, color: COLORS.textSecondary, marginHorizontal: 4 },
   slot: { flexDirection: "row", alignItems: "center", gap: 6, marginHorizontal: 4, marginTop: 16 },
-  name: { width: "30%", color: COLORS.white, fontSize: 13, flexShrink: 1 },
+  name: { width: "30%", color: COLORS.text, fontSize: 13, flexShrink: 1 },
   track: { flex: 1, borderRadius: 4, overflow: "hidden", backgroundColor: COLORS.border, marginHorizontal: 4 },
-});
+}));
