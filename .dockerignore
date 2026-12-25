@@ -1,0 +1,16 @@
+**
+!frontend/
+!frontend/**
+frontend/node_modules
+frontend/dist
+frontend/.expo
+frontend/android
+frontend/ios
+**/.env*
+**/.npmrc
+**/*.key
+**/*.keystore
+!backend/
+backend/**
+!backend/*.py
+!backend/requirements.txt

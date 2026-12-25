@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: roadnexus
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: ROADNEXUS_JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: ROADNEXUS_SENDER
+        sync: false

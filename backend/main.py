@@ -13,7 +13,6 @@ from psycopg import OperationalError
 from psycopg.rows import dict_row
 from pg_config import connect
 import jwt
-import win32crypt
 from starlette.requests import Request as HttpRequest
 from pathlib import Path
 from typing import Literal
@@ -36,6 +35,12 @@ ISSUER = "roadnexus-api"
 
 
 def signing_key():
+    key = os.getenv("ROADNEXUS_JWT_SECRET")
+    if key or os.name != "nt":
+        if not key or len(key) < 32:
+            raise RuntimeError("Set ROADNEXUS_JWT_SECRET to at least 32 random characters.")
+        return key.encode()
+    import win32crypt
     # Persist across Uvicorn restarts, encrypted for the Windows user running this app.
     path = JWT_KEY_FILE
     if not path.exists():
@@ -71,7 +76,7 @@ def issue_session(request, response, owner, sid, now):
     response.headers["Cache-Control"] = "no-store"
     if request.headers.get("X-RoadNexus-Web") == "1":
         response.set_cookie(COOKIE, token, max_age=IDLE_SECONDS, httponly=True,
-                            secure=request.url.scheme == "https", samesite="strict")
+                            secure=bool(os.getenv("RENDER")) or request.url.scheme == "https", samesite="strict")
     else:
         response.headers["X-Session-Token"] = token
         return token
@@ -233,7 +238,7 @@ def issue_code(db, address, context, login=None):
             db.execute("DELETE FROM email_codes WHERE email=%s AND signature=%s", (key, tag))
             db.execute("DELETE FROM deliveries WHERE id=%s", (reservation,))
         message = ("Gmail is not configured. Run mailer.py in the backend environment."
-                   if isinstance(exc, FileNotFoundError) else "Email delivery failed. Check Gmail setup and connectivity.")
+                   if isinstance(exc, FileNotFoundError) else "Email delivery failed. Please try again later.")
         raise HTTPException(503, message) from None
     return {"sent": True}
 
