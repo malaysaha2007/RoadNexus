@@ -4,89 +4,42 @@ import { COLORS as C } from "@/constants/colors";
 import type { HelpShareOptions } from "@/services/helpSharing";
 
 type ShareKey = keyof HelpShareOptions;
-
-type Props = {
-  value: HelpShareOptions;
-  onChange: (value: HelpShareOptions) => void;
-  compact?: boolean;
-};
+type Props = { value: HelpShareOptions; onChange: (value: HelpShareOptions) => void; compact?: boolean; savedRecord?: boolean };
 
 const OPTIONS: { key: ShareKey; title: string; description: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  {
-    key: "includePreciseLocation",
-    title: "Exact GPS coordinates and map link",
-    description: "Shares your precise latitude, longitude and a clickable map URL.",
-    icon: "navigate-outline",
-  },
-  {
-    key: "includeLandmark",
-    title: "Landmark or road name",
-    description: "Shares the landmark you entered in the request.",
-    icon: "location-outline",
-  },
-  {
-    key: "includeDescription",
-    title: "Situation description and details",
-    description: "Shares your description and selected quick-detail flags.",
-    icon: "document-text-outline",
-  },
-  {
-    key: "includeVehicleDetails",
-    title: "Vehicle model and type",
-    description: "Shares the vehicle name, type and colour from your profile.",
-    icon: "car-outline",
-  },
-  {
-    key: "includeRegistration",
-    title: "Vehicle registration number",
-    description: "Shares your saved registration number. Off by default.",
-    icon: "card-outline",
-  },
+  { key: "includePreciseLocation", title: "Exact GPS coordinates and map link", description: "Shares your precise latitude, longitude and a clickable map URL.", icon: "navigate-outline" },
+  { key: "includeLandmark", title: "Landmark or road name", description: "Shares the landmark you entered in this request.", icon: "location-outline" },
+  { key: "includeDescription", title: "Situation description and details", description: "Shares your description and selected quick-detail flags.", icon: "document-text-outline" },
+  { key: "includeVehicleDetails", title: "Vehicle model and type", description: "Shares the vehicle name, type and colour from your profile.", icon: "car-outline" },
+  { key: "includeRegistration", title: "Vehicle registration number", description: "Shares your saved registration number.", icon: "card-outline" },
 ];
 
-export default function SharePrivacyCard({ value, onChange, compact = false }: Props) {
+export default function SharePrivacyCard({ value, onChange, compact = false, savedRecord = false }: Props) {
   return (
     <View style={[styles.card, compact && styles.cardCompact]}>
       <View style={styles.headingRow}>
-        <View style={styles.headingIcon}>
-          <Ionicons name="shield-checkmark-outline" size={17} color={C.cyan} />
-        </View>
+        <View style={styles.headingIcon}><Ionicons name="shield-checkmark-outline" size={17} color={C.cyan} /></View>
         <View style={styles.headingCopy}>
           <Text style={styles.heading}>Sharing privacy controls</Text>
-          <Text style={styles.headingSubtitle}>Choose what goes into the message before opening your share sheet.</Text>
+          <Text style={styles.headingSubtitle}>{savedRecord ? "Saved preferences for this request. Changes here apply only to this share." : "All options start enabled. Choose exactly what to include when you manually share this request."}</Text>
         </View>
       </View>
-
       {OPTIONS.map((option, index) => {
         const enabled = value[option.key];
         return (
-          <Pressable
-            key={option.key}
-            accessibilityRole="button"
-            accessibilityLabel={option.title}
-            accessibilityHint={option.description}
-            accessibilityState={{ checked: enabled }}
-            onPress={() => onChange({ ...value, [option.key]: !enabled })}
-            style={({ pressed }) => [styles.optionRow, index === 0 && styles.firstOption, pressed && styles.pressed]}
-          >
-            <View style={styles.optionIcon}>
-              <Ionicons name={option.icon} size={17} color={enabled ? C.cyan : C.textSecondary} />
-            </View>
+          <Pressable key={option.key} accessibilityRole="button" accessibilityLabel={option.title} accessibilityHint={option.description}
+            accessibilityState={{ checked: enabled }} onPress={() => onChange({ ...value, [option.key]: !enabled })}
+            style={({ pressed }) => [styles.optionRow, index === 0 && styles.firstOption, pressed && styles.pressed]}>
+            <View style={styles.optionIcon}><Ionicons name={option.icon} size={17} color={enabled ? C.cyan : C.textSecondary} /></View>
             <View style={styles.optionCopy}>
               <Text style={styles.optionTitle}>{option.title}</Text>
               {!compact ? <Text style={styles.optionDescription}>{option.description}</Text> : null}
             </View>
-            <View style={[styles.switchTrack, enabled && styles.switchTrackOn]}>
-              <View style={[styles.switchThumb, enabled && styles.switchThumbOn]} />
-            </View>
+            <View style={[styles.switchTrack, enabled && styles.switchTrackOn]}><View style={[styles.switchThumb, enabled && styles.switchThumbOn]} /></View>
           </Pressable>
         );
       })}
-
-      <View style={styles.footer}>
-        <Ionicons name="lock-closed-outline" size={14} color={C.textSecondary} />
-        <Text style={styles.footerText}>Nothing is sent automatically. You choose the recipient in your phone&apos;s share sheet.</Text>
-      </View>
+      <View style={styles.footer}><Ionicons name="lock-closed-outline" size={14} color={C.textSecondary} /><Text style={styles.footerText}>Nothing is sent automatically. You choose the recipient in your phone&apos;s share sheet.</Text></View>
     </View>
   );
 }

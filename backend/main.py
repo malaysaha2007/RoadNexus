@@ -6,6 +6,7 @@ import mailer
 import reporting
 import inbox
 import navigation
+import help_requests
 import time
 import os
 import secrets
@@ -415,7 +416,7 @@ def help_history(user=Depends(device), db=Depends(connection)):
 
 @app.post("/help")
 def help_request(body: Request, user=Depends(device), db=Depends(connection)):
-    return save(db, user, "Help", body.category.replace("_", " ").title(), body)
+    return help_requests.create_legacy(body, user, db)
 
 
 reporting.register(app, device, connection)
@@ -451,3 +452,4 @@ def dashboard(days: Literal["7", "30", "all"] = "all", user=Depends(device), db=
 import road
 road.install(app, device, connection)
 navigation.install(app, device, connection)
+help_requests.install(app, device, connection)
