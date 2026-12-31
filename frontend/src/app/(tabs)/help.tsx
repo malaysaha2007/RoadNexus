@@ -1,12 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { File } from "expo-file-system";
-import { router } from "expo-router";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Linking,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -16,12 +17,14 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { COLORS as C } from "@/constants/colors";
 import { HELP_CATEGORIES } from "@/constants/helpData";
 import type { HelpCategoryId } from "@/types/help";
 import type { ReportLocation } from "@/types/report";
 import type { StoredProfile } from "@/types/profile";
 import LocationCard from "@/components/report/LocationCard";
+import HelpAttachmentPanel from "@/components/help/HelpAttachmentPanel";
 import HelpMediaPickerCard, { type HelpMediaAsset } from "@/components/help/HelpMediaPickerCard";
 import HelpRequestDetailModal from "@/components/help/HelpRequestDetailModal";
 import SharePrivacyCard from "@/components/help/SharePrivacyCard";
@@ -30,12 +33,12 @@ import { buildHelpShareMessage, type HelpShareOptions } from "@/services/helpSha
 
 const MAX_LOCATION_AGE_MS = 5 * 60 * 1000;
 const MAX_ATTACHMENTS = 5;
-const ALL_SHARING_ON: HelpShareOptions = {
-  includePreciseLocation: true,
-  includeLandmark: true,
-  includeDescription: true,
-  includeVehicleDetails: true,
-  includeRegistration: true,
+const DEFAULT_SHARING_OPTIONS: HelpShareOptions = {
+  includePreciseLocation: false,
+  includeLandmark: false,
+  includeDescription: false,
+  includeVehicleDetails: false,
+  includeRegistration: false,
 };
 
 type HelpReceipt = {
@@ -44,8 +47,8 @@ type HelpReceipt = {
   title: string;
   description: string;
   created: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   locationCapturedAt: string | null;
   locationAccuracy: number | null;
   shareOptions: HelpShareOptions;
@@ -58,8 +61,8 @@ type HelpHistoryItem = {
   category_code: HelpCategoryId;
   description: string;
   created: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   editable_until: string;
   edit_seconds_remaining: number;
   can_edit: boolean;
@@ -68,6 +71,7 @@ type HelpHistoryItem = {
 };
 
 type HelpPreferences = { sosMessage?: string };
+type HelpHistoryPage = { items: HelpHistoryItem[]; total: number; limit: number; offset: number; has_more: boolean };
 type HistoryFilter = "all" | "roadside" | "medical" | "fire" | "safety" | "other";
 type QuickContact = { name: string; phone: string; savedAs?: string };
 
@@ -143,15 +147,6 @@ function parsedDescription(value: string) {
   };
 }
 
-function matchesHistoryFilter(item: HelpHistoryItem, filter: HistoryFilter) {
-  const category = item.category_code;
-  if (filter === "all") return true;
-  if (filter === "roadside") return category === "breakdown" || category === "fuel";
-  if (filter === "medical") return category === "accident";
-  if (filter === "fire") return category === "fire";
-  if (filter === "safety") return category === "personal_safety";
-  return category === "other";
-}
 
 function StepCard({
   icon,
@@ -188,7 +183,10 @@ export default function HelpScreen() {
   const [pointAccuracy, setPointAccuracy] = useState<number | null>(null);
   const [mediaAssets, setMediaAssets] = useState<HelpMediaAsset[]>([]);
   const [mediaSkipped, setMediaSkipped] = useState(false);
-  const [shareOptions, setShareOptions] = useState<HelpShareOptions>({ ...ALL_SHARING_ON });
+  const [removedAttachmentIds, setRemovedAttachmentIds] = useState<string[]>([]);
+  const [shareOptions, setShareOptions] = useState<HelpShareOptions>({ ...DEFAULT_SHARING_OPTIONS });
+  const [formStep, setFormStep] = useState(0);
+  const [useManualLocation, setUseManualLocation] = useState(false);
   const [showRequestForm, setShowRequestForm] = useState(false);
   const [editingRequest, setEditingRequest] = useState<HelpHistoryItem | null>(null);
   const [clockNow, setClockNow] = useState(0);
@@ -202,10 +200,64 @@ export default function HelpScreen() {
   const [contactCallError, setContactCallError] = useState("");
   const [historySearch, setHistorySearch] = useState("");
   const [historyFilter, setHistoryFilter] = useState<HistoryFilter>("all");
+  const [history, setHistory] = useState<HelpHistoryItem[]>();
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyHasMore, setHistoryHasMore] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false);
+  const [historyError, setHistoryError] = useState("");
+  const [historyMoreError, setHistoryMoreError] = useState("");
+  const historyRequestVersion = useRef(0);
   const [selectedHistoryItem, setSelectedHistoryItem] = useState<HelpHistoryItem | null>(null);
 
-  const { data: history, error: historyError, loading: historyLoading, retry: refreshHistory } =
-    useRecord<HelpHistoryItem[]>("/help/requests");
+  const loadHistory = useCallback(async (offset = 0, append = false) => {
+    const requestVersion = ++historyRequestVersion.current;
+    if (append) {
+      setHistoryLoadingMore(true);
+      setHistoryMoreError("");
+    } else {
+      setHistoryLoading(true);
+      setHistoryError("");
+      setHistoryMoreError("");
+    }
+
+    const query = `q=${encodeURIComponent(historySearch.trim())}` +
+      `&category=${encodeURIComponent(historyFilter)}&limit=20&offset=${offset}`;
+
+    try {
+      const page = await api<HelpHistoryPage>(`/help/requests/search?${query}`);
+      if (historyRequestVersion.current !== requestVersion) return;
+      setHistory(current => {
+        if (!append) return page.items;
+        const existingIds = new Set((current ?? []).map(item => item.id));
+        return [...(current ?? []), ...page.items.filter(item => !existingIds.has(item.id))];
+      });
+      setHistoryTotal(page.total);
+      setHistoryHasMore(page.has_more);
+    } catch (cause) {
+      if (historyRequestVersion.current !== requestVersion) return;
+      const message = cause instanceof Error ? cause.message : "Could not load your Help history.";
+      if (append) setHistoryMoreError(message);
+      else setHistoryError(message);
+    } finally {
+      if (historyRequestVersion.current === requestVersion) {
+        setHistoryLoading(false);
+        setHistoryLoadingMore(false);
+      }
+    }
+  }, [historyFilter, historySearch]);
+
+  useFocusEffect(useCallback(() => {
+    // Refresh on tab focus and debounce new server searches as the query changes.
+    const timer = setTimeout(() => { void loadHistory(0, false); }, 250);
+    return () => {
+      clearTimeout(timer);
+      historyRequestVersion.current += 1;
+    };
+  }, [loadHistory]));
+
+  const refreshHistory = useCallback(() => { void loadHistory(0, false); }, [loadHistory]);
+
   const { data: profile, error: profileError, loading: profileLoading, retry: refreshProfile } =
     useRecord<StoredProfile | null>("/profile");
   const { data: preferences } = useRecord<HelpPreferences>("/settings");
@@ -221,15 +273,7 @@ export default function HelpScreen() {
       phone: cleanPhone(contact.phone),
     })), [ownerPossessive, profile?.contacts]);
 
-  const filteredHistory = useMemo(() => {
-    const query = historySearch.trim().toLowerCase();
-    return (history ?? []).filter(item => {
-      if (!matchesHistoryFilter(item, historyFilter)) return false;
-      if (!query) return true;
-      return [item.reference_id, String(item.id), item.title, item.description, formatTimestamp(item.created)]
-        .join(" ").toLowerCase().includes(query);
-    });
-  }, [history, historyFilter, historySearch]);
+  const filteredHistory = history ?? [];
 
   const selectedGuidance = selectedCategory ? CATEGORY_GUIDANCE[selectedCategory] : null;
 
@@ -246,28 +290,71 @@ export default function HelpScreen() {
       : editingRequest.edit_seconds_remaining
     : 0;
 
+  const validateLocationStep = () => {
+    if (useManualLocation) {
+      if (!landmark.trim()) {
+        setValidationMessage("Enter a road name or nearby landmark so the location can be understood.");
+        return false;
+      }
+      return true;
+    }
+    if (!point) {
+      setValidationMessage("Capture GPS or choose the manual location option and enter a landmark.");
+      return false;
+    }
+    if (!editingRequest) {
+      if (!pointCapturedAt) {
+        setValidationMessage("Capture a recent GPS location before continuing.");
+        return false;
+      }
+      const age = Date.now() - new Date(pointCapturedAt).getTime();
+      if (!Number.isFinite(age) || age < 0 || age > MAX_LOCATION_AGE_MS) {
+        setValidationMessage("Your GPS fix is more than five minutes old. Refresh it before continuing.");
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const goToNextStep = () => {
+    setValidationMessage("");
+    if (formStep === 0 && !selectedCategory) {
+      setValidationMessage("Choose the assistance category that best describes your situation.");
+      return;
+    }
+    if (formStep === 2 && !validateLocationStep()) return;
+    setFormStep(current => Math.min(4, current + 1));
+  };
+
+  const closeRequestWizard = () => {
+    if (isSaving) return;
+    const hasDraft = !!(
+      editingRequest || selectedCategory || description.trim() || landmark.trim() || point ||
+      mediaAssets.length || removedAttachmentIds.length || selectedDetails.length || mediaSkipped ||
+      useManualLocation || Object.values(shareOptions).some(Boolean)
+    );
+    if (!hasDraft) {
+      resetForm();
+      return;
+    }
+    Alert.alert("Discard this request?", "Your unsaved information will be lost.", [
+      { text: "Continue editing", style: "cancel" },
+      { text: "Discard", style: "destructive", onPress: resetForm },
+    ]);
+  };
+
   const submitRequest = async () => {
     if (isSaving) return;
     if (!selectedCategory) {
       setValidationMessage("Choose the assistance category that best describes your situation.");
       return;
     }
-    if (!point) {
-      setValidationMessage("Capture your current GPS location before saving this request.");
+    if (!validateLocationStep()) {
+      setFormStep(2);
       return;
     }
-    if (!editingRequest) {
-      if (!pointCapturedAt) {
-        setValidationMessage("Capture your current GPS location before saving this request.");
-        return;
-      }
-      const age = Date.now() - new Date(pointCapturedAt).getTime();
-      if (!Number.isFinite(age) || age < 0 || age > MAX_LOCATION_AGE_MS) {
-        setValidationMessage("Your GPS fix is more than five minutes old. Refresh it before submitting.");
-        return;
-      }
-    } else if (editingSecondsLeft <= 0) {
-      setValidationMessage("The one-minute editing window has expired. This request can no longer be changed.");
+    if (editingRequest && editingSecondsLeft <= 0) {
+      setValidationMessage("The five-minute editing window has expired. This request can no longer be changed.");
       return;
     }
 
@@ -279,7 +366,8 @@ export default function HelpScreen() {
     const payload = JSON.stringify({
       category: selectedCategory,
       description: detailLines.join("\n"),
-      location: point,
+      location: useManualLocation ? null : point,
+      manual_location: landmark.trim(),
       share_options: shareOptions,
     });
 
@@ -288,6 +376,7 @@ export default function HelpScreen() {
     try {
       const body = new FormData();
       body.append("payload", payload);
+      if (editingRequest) body.append("remove_attachment_ids", JSON.stringify(removedAttachmentIds));
       for (const [index, asset] of mediaAssets.entries()) {
         if (Platform.OS === "web") {
           const response = await fetch(asset.uri);
@@ -318,8 +407,8 @@ export default function HelpScreen() {
         title: categoryTitle,
         description: detailLines.join("\n"),
         created,
-        latitude: point.latitude,
-        longitude: point.longitude,
+        latitude: point?.latitude ?? null,
+        longitude: point?.longitude ?? null,
         locationCapturedAt: pointCapturedAt,
         locationAccuracy: pointAccuracy,
         shareOptions: result.share_options ?? { ...shareOptions },
@@ -327,9 +416,12 @@ export default function HelpScreen() {
       setEditingRequest(null);
       setMediaAssets([]);
       setMediaSkipped(false);
+      setRemovedAttachmentIds([]);
+      setFormStep(0);
+      setUseManualLocation(false);
       setShowRequestForm(false);
       setShareError("");
-      void refreshHistory();
+      refreshHistory();
     } catch (error) {
       setValidationMessage(error instanceof Error ? error.message : "Could not save the assistance request. Please try again.");
     } finally {
@@ -362,7 +454,10 @@ export default function HelpScreen() {
 
   const shareAssistanceBrief = async (request?: HelpHistoryItem | HelpReceipt) => {
     const currentPoint = request
-      ? { latitude: request.latitude, longitude: request.longitude }
+      ? (typeof request.latitude === "number" && Number.isFinite(request.latitude) &&
+         typeof request.longitude === "number" && Number.isFinite(request.longitude)
+          ? { latitude: request.latitude, longitude: request.longitude }
+          : null)
       : point;
     const capturedAt = request
       ? ("locationCapturedAt" in request ? request.locationCapturedAt : null)
@@ -371,11 +466,7 @@ export default function HelpScreen() {
       ? ("locationAccuracy" in request ? request.locationAccuracy : null)
       : pointAccuracy;
     const requestOptions = request
-      ? (
-          ("share_options" in request ? request.share_options : undefined) ??
-          ("shareOptions" in request ? request.shareOptions : undefined) ??
-          shareOptions
-        )
+      ? ("shareOptions" in request ? request.shareOptions : request.share_options ?? shareOptions)
       : shareOptions;
     const isNewReceipt = !!request && "shareOptions" in request;
     if ((!request || isNewReceipt) && requestOptions.includePreciseLocation && currentPoint) {
@@ -430,7 +521,10 @@ export default function HelpScreen() {
     setPointAccuracy(null);
     setMediaAssets([]);
     setMediaSkipped(false);
-    setShareOptions({ ...ALL_SHARING_ON });
+    setRemovedAttachmentIds([]);
+    setShareOptions({ ...DEFAULT_SHARING_OPTIONS });
+    setFormStep(0);
+    setUseManualLocation(false);
     setValidationMessage("");
     setShareError("");
     setReceipt(null);
@@ -440,7 +534,7 @@ export default function HelpScreen() {
 
   const beginEditRequest = (item: HelpHistoryItem) => {
     if (!item.can_edit || new Date(item.editable_until).getTime() <= Date.now()) {
-      Alert.alert("Editing window closed", "Help requests can only be edited during the first minute after saving.");
+      Alert.alert("Editing window closed", "Help requests can only be edited during the first five minutes after saving.");
       return;
     }
     const parsed = parsedDescription(item.description || "");
@@ -448,12 +542,19 @@ export default function HelpScreen() {
     setSelectedDetails(parsed.details);
     setDescription(parsed.narrative);
     setLandmark(parsed.landmark);
-    setPoint({ latitude: item.latitude, longitude: item.longitude });
+    const hasSavedGps = Number.isFinite(item.latitude) && Number.isFinite(item.longitude);
+    setPoint(hasSavedGps ? { latitude: item.latitude as number, longitude: item.longitude as number } : null);
+    setUseManualLocation(!hasSavedGps);
+    setFormStep(0);
     setPointCapturedAt(null);
     setPointAccuracy(null);
     setMediaAssets([]);
     setMediaSkipped(false);
-    setShareOptions(item.share_options ?? { ...ALL_SHARING_ON });
+    setRemovedAttachmentIds([]);
+    setShareOptions({
+      ...(item.share_options ?? DEFAULT_SHARING_OPTIONS),
+      includePreciseLocation: hasSavedGps && Boolean(item.share_options?.includePreciseLocation),
+    });
     setValidationMessage("");
     setShareError("");
     setReceipt(null);
@@ -579,88 +680,199 @@ export default function HelpScreen() {
           {shareError ? <Text style={styles.inlineError}>{shareError}</Text> : null}
         </View>
 
-        {showRequestForm ? (
-          <View style={styles.formPanel}>
-            <View style={styles.formPanelHeader}>
-              <View style={styles.formPanelIcon}><Ionicons name="clipboard-outline" size={19} color={C.cyan} /></View>
-              <View style={styles.formPanelHeading}><Text style={styles.formPanelTitle}>{editingRequest ? "Edit help request" : "New assistance request"}</Text><Text style={styles.formPanelSubtitle}>{editingRequest ? `Reference ${editingRequest.reference_id} · ${editingSecondsLeft}s left to save` : "Complete the cards below in sequence. You can keep details brief."}</Text></View>
-            </View>
-            {receipt && !editingRequest ? (
-              <View style={styles.successCard}>
-                <View style={styles.successHeader}><View style={styles.successIcon}><Ionicons name="checkmark-circle" size={25} color={C.green} /></View><View style={styles.successHeadingWrap}><Text style={styles.successTitle}>Request saved to your account</Text><Text style={styles.successSubtitle}>Your help request is recorded in RoadNexus history.</Text></View></View>
-                <View style={styles.previewDivider} />
-                <PreviewRow label="Reference ID" value={receipt.referenceId} />
-                <PreviewRow label="Assistance" value={receipt.title} />
-                <PreviewRow label="Saved at" value={formatTimestamp(receipt.created)} />
-                <Text style={styles.successHint}>Open “View Your Raised Help Requests” below to inspect the request and its one-minute edit window.</Text>
-                <Pressable accessibilityRole="button" onPress={() => { resetForm(); setShowRequestForm(true); }} style={({ pressed }) => [styles.secondaryButton, pressed && styles.pressed]}><Ionicons name="add-circle-outline" size={19} color={C.cyan} /><Text style={styles.secondaryButtonText}>Raise another help request</Text></Pressable>
+        <Modal
+          visible={showRequestForm}
+          animationType="slide"
+          presentationStyle="fullScreen"
+          statusBarTranslucent
+          onRequestClose={closeRequestWizard}
+        >
+          <SafeAreaView edges={["top", "bottom"]} style={styles.wizardScreen}>
+            <KeyboardAvoidingView style={styles.wizardKeyboard} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+              <View style={styles.wizardTopBar}>
+                <Pressable accessibilityRole="button" accessibilityLabel="Close help request wizard" disabled={isSaving} onPress={closeRequestWizard} style={({ pressed }) => [styles.wizardClose, pressed && styles.pressed, isSaving && styles.disabled]}>
+                  <Ionicons name="close" size={21} color={C.white} />
+                </Pressable>
+                <View style={styles.wizardBrand}>
+                  <Text style={styles.wizardEyebrow}>ROADNEXUS / ASSISTANCE</Text>
+                  <Text style={styles.wizardBrandTitle}>{editingRequest ? "Edit help request" : "Raise a help request"}</Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Call emergency number 112"
+                  onPress={() => Alert.alert(
+                    "Call emergency services?",
+                    "For immediate danger in India, call 112 now. This opens your phone dialer; RoadNexus does not dispatch emergency services.",
+                    [
+                      { text: "Cancel", style: "cancel" },
+                      { text: "Call 112", style: "destructive", onPress: () => void openEmergencyDialer() },
+                    ],
+                  )}
+                  style={({ pressed }) => [styles.wizardEmergencyButton, pressed && styles.pressed]}
+                >
+                  <Ionicons name="call-outline" size={14} color="#FFD5DB" />
+                  <Text style={styles.wizardEmergencyText}>112</Text>
+                </Pressable>
+                {editingRequest ? <Text style={styles.wizardTimer}>{editingSecondsLeft}s</Text> : null}
               </View>
-            ) : (
-              <>
-                <StepCard icon="hand-left-outline" title="Assistance" subtitle="Select the category that best describes the support you need.">
-                  <View style={styles.optionList}>
-                    {HELP_CATEGORIES.map(option => {
-                      const selected = selectedCategory === option.id;
-                      return (
-                        <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => { setSelectedCategory(option.id); setSelectedDetails([]); setValidationMessage(""); }} style={({ pressed }) => [styles.optionCard, selected && styles.optionCardSelected, pressed && styles.pressed]}>
-                          <View style={[styles.optionIcon, selected && styles.optionIconSelected]}><Ionicons name={option.icon} size={21} color={selected ? C.cyan : C.textSecondary} /></View>
-                          <View style={styles.optionCopy}><Text style={[styles.optionTitle, selected && styles.optionTitleSelected]}>{option.title}</Text><Text style={styles.optionSubtitle}>{option.description}</Text></View>
-                          <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>{selected ? <Ionicons name="checkmark" size={12} color={C.background} /> : null}</View>
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                  {selectedGuidance ? (
-                    <View style={styles.guidanceCard}>
-                      <View style={styles.guidanceHeader}><View style={styles.guidanceIcon}><Ionicons name={selectedGuidance.icon} size={18} color={C.cyan} /></View><View style={styles.guidanceCopy}><Text style={styles.guidanceTitle}>{selectedGuidance.title}</Text><Text style={styles.guidanceText}>{selectedGuidance.message}</Text></View></View>
-                      <Text style={styles.quickDetailsLabel}>QUICK DETAILS · OPTIONAL</Text>
-                      <View style={styles.quickDetailWrap}>{selectedGuidance.prompts.map(prompt => { const active = selectedDetails.includes(prompt); return <Pressable key={prompt} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => setSelectedDetails(current => active ? current.filter(item => item !== prompt) : [...current, prompt])} style={({ pressed }) => [styles.quickDetailChip, active && styles.quickDetailChipActive, pressed && styles.pressed]}>{active ? <Ionicons name="checkmark" size={12} color={C.cyan} /> : null}<Text style={[styles.quickDetailText, active && styles.quickDetailTextActive]}>{prompt}</Text></Pressable>; })}</View>
+
+              <View style={styles.wizardProgressBlock}>
+                <View style={styles.wizardProgressRow}>
+                  {[0, 1, 2, 3, 4].map(index => (
+                    <View key={index} style={[styles.wizardProgressTrack, index <= formStep && styles.wizardProgressActive]} />
+                  ))}
+                </View>
+                <View style={styles.wizardProgressCopy}>
+                  <Text style={styles.wizardStepCount}>STEP {String(formStep + 1).padStart(2, "0")} / 05</Text>
+                  <Text style={styles.wizardStepName}>{["Assistance", "Situation", "Location", "Attachments", "Review & privacy"][formStep]}</Text>
+                </View>
+              </View>
+
+              <View style={styles.wizardIntro}>
+                <Text style={styles.wizardPageTitle}>{[
+                  "What do you need help with?",
+                  "Tell us what happened.",
+                  "Where are you right now?",
+                  "Add helpful evidence.",
+                  "Review before saving.",
+                ][formStep]}</Text>
+                <Text style={styles.wizardPageSubtitle}>{[
+                  "Choose the option that best describes your situation.",
+                  "Share only what you can safely confirm. Brief details are enough.",
+                  "Use a recent GPS fix or enter a recognisable road or landmark manually.",
+                  "Photos and videos are optional. You can skip this page.",
+                  "Your request is saved privately. Sharing preferences only affect a message you choose to send yourself.",
+                ][formStep]}</Text>
+              </View>
+
+              <ScrollView key={formStep} style={styles.wizardScroll} contentContainerStyle={styles.wizardScrollContent} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                {formStep === 0 ? (
+                  <StepCard icon="hand-left-outline" title="Assistance category" subtitle="Select one category to continue.">
+                    <View style={styles.optionList}>
+                      {HELP_CATEGORIES.map(option => {
+                        const selected = selectedCategory === option.id;
+                        return (
+                          <Pressable key={option.id} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => { setSelectedCategory(option.id); setSelectedDetails([]); setValidationMessage(""); }} style={({ pressed }) => [styles.optionCard, selected && styles.optionCardSelected, pressed && styles.pressed]}>
+                            <View style={[styles.optionIcon, selected && styles.optionIconSelected]}><Ionicons name={option.icon} size={21} color={selected ? C.cyan : C.textSecondary} /></View>
+                            <View style={styles.optionCopy}><Text style={[styles.optionTitle, selected && styles.optionTitleSelected]}>{option.title}</Text><Text style={styles.optionSubtitle}>{option.description}</Text></View>
+                            <View style={[styles.radioOuter, selected && styles.radioOuterSelected]}>{selected ? <Ionicons name="checkmark" size={12} color={C.background} /> : null}</View>
+                          </Pressable>
+                        );
+                      })}
                     </View>
-                  ) : null}
-                </StepCard>
+                    {selectedCategory ? <View style={styles.selectedCategoryNote}><Ionicons name="checkmark-circle" size={17} color={C.green} /><Text style={styles.selectedCategoryText}>{HELP_CATEGORIES.find(item => item.id === selectedCategory)?.title} selected</Text></View> : null}
+                  </StepCard>
+                ) : null}
 
-                <StepCard icon="document-text-outline" title="Add Useful Details" subtitle="Share only what you can safely confirm. You can keep this brief.">
-                  <Text style={styles.inputLabel}>SITUATION DESCRIPTION</Text>
-                  <TextInput value={description} onChangeText={setDescription} placeholder="What happened? Is anyone injured? What support is needed?" placeholderTextColor="#71839C" style={[styles.textInput, styles.descriptionInput]} multiline maxLength={1000} textAlignVertical="top" accessibilityLabel="Situation description" />
-                  <Text style={styles.characterCount}>{description.length}/1000</Text>
-                  <View style={styles.inputDivider} />
-                  <Text style={styles.inputLabel}>LANDMARK OR ROAD NAME</Text>
-                  <TextInput value={landmark} onChangeText={setLandmark} placeholder="e.g. NH-48 near the next exit or a recognisable junction" placeholderTextColor="#71839C" style={styles.textInput} maxLength={120} returnKeyType="done" accessibilityLabel="Landmark or road name" />
-                  <Text style={styles.fieldHintText}>The landmark and selected quick details are saved with your request. GPS coordinates are stored separately.</Text>
-                </StepCard>
+                {formStep === 1 ? (
+                  <StepCard icon="document-text-outline" title="Situation details" subtitle="A short description helps explain the support you need.">
+                    {selectedGuidance ? (
+                      <View style={styles.guidanceCard}>
+                        <View style={styles.guidanceHeader}><View style={styles.guidanceIcon}><Ionicons name={selectedGuidance.icon} size={18} color={C.cyan} /></View><View style={styles.guidanceCopy}><Text style={styles.guidanceTitle}>{selectedGuidance.title}</Text><Text style={styles.guidanceText}>{selectedGuidance.message}</Text></View></View>
+                      </View>
+                    ) : null}
+                    <Text style={styles.quickDetailsLabel}>QUICK DETAILS · OPTIONAL</Text>
+                    {selectedGuidance ? <View style={styles.quickDetailWrap}>{selectedGuidance.prompts.map(prompt => { const active = selectedDetails.includes(prompt); return <Pressable key={prompt} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => setSelectedDetails(current => active ? current.filter(item => item !== prompt) : [...current, prompt])} style={({ pressed }) => [styles.quickDetailChip, active && styles.quickDetailChipActive, pressed && styles.pressed]}>{active ? <Ionicons name="checkmark" size={12} color={C.cyan} /> : null}<Text style={[styles.quickDetailText, active && styles.quickDetailTextActive]}>{prompt}</Text></Pressable>; })}</View> : <Text style={styles.fieldHintText}>Choose an assistance category first to see relevant quick details.</Text>}
+                    <Text style={styles.inputLabel}>SITUATION DESCRIPTION</Text>
+                    <TextInput value={description} onChangeText={setDescription} placeholder="What happened? Is anyone injured? What support is needed?" placeholderTextColor="#71839C" style={[styles.textInput, styles.descriptionInput]} multiline maxLength={1000} textAlignVertical="top" accessibilityLabel="Situation description" />
+                    <Text style={styles.characterCount}>{description.length}/1000</Text>
+                  </StepCard>
+                ) : null}
 
-                <StepCard icon="navigate-outline" title="Confirm Your Location" subtitle="A recent GPS position is required for a new request.">
-                  <LocationCard location={point} onLocationChange={value => { setPoint(value); setValidationMessage(""); }} onCaptureMetadataChange={metadata => { setPointCapturedAt(metadata.capturedAt); setPointAccuracy(metadata.accuracyMeters); setValidationMessage(""); }} />
-                  {pointCapturedAt ? <View style={styles.locationFreshness}><Ionicons name="time-outline" size={14} color={C.green} /><Text style={styles.locationFreshnessText}>GPS captured at {new Date(pointCapturedAt).toLocaleTimeString()}</Text>{pointAccuracy !== null ? <Text style={styles.locationFreshnessText}>Approx. ±{Math.round(pointAccuracy)} m</Text> : null}</View> : editingRequest && point ? <Text style={styles.fieldHintText}>Editing retains the location saved with this request. Capture a new fix above if your position has changed.</Text> : null}
-                </StepCard>
+                {formStep === 2 ? (
+                  <StepCard icon="navigate-outline" title="Confirm your location" subtitle="GPS is preferred, but a manual landmark is available when GPS cannot be obtained.">
+                    <View style={styles.locationModeRow}>
+                      <Pressable accessibilityRole="button" accessibilityState={{ selected: !useManualLocation }} onPress={() => { setUseManualLocation(false); setPoint(null); setPointCapturedAt(null); setPointAccuracy(null); setValidationMessage(""); }} style={[styles.locationModeOption, !useManualLocation && styles.locationModeSelected]}>
+                        <Ionicons name="navigate-outline" size={18} color={!useManualLocation ? C.cyan : C.textSecondary} />
+                        <Text style={[styles.locationModeText, !useManualLocation && styles.locationModeTextSelected]}>Use GPS</Text>
+                      </Pressable>
+                      <Pressable accessibilityRole="button" accessibilityState={{ selected: useManualLocation }} onPress={() => { setUseManualLocation(true); setPoint(null); setPointCapturedAt(null); setPointAccuracy(null); setShareOptions(current => ({ ...current, includePreciseLocation: false })); setValidationMessage(""); }} style={[styles.locationModeOption, useManualLocation && styles.locationModeSelected]}>
+                        <Ionicons name="create-outline" size={18} color={useManualLocation ? C.cyan : C.textSecondary} />
+                        <Text style={[styles.locationModeText, useManualLocation && styles.locationModeTextSelected]}>Enter manually</Text>
+                      </Pressable>
+                    </View>
+                    {useManualLocation ? (
+                      <View style={styles.manualLocationNotice}>
+                        <Ionicons name="information-circle-outline" size={19} color={C.cyan} />
+                        <Text style={styles.manualLocationNoticeText}>GPS coordinates will not be saved for this request. Enter a clear road name, highway, junction or nearby landmark.</Text>
+                      </View>
+                    ) : (
+                      <>
+                        <LocationCard location={point} onLocationChange={value => { setPoint(value); setValidationMessage(""); }} onCaptureMetadataChange={metadata => { setPointCapturedAt(metadata.capturedAt); setPointAccuracy(metadata.accuracyMeters); setValidationMessage(""); }} />
+                        {pointCapturedAt ? <View style={styles.locationFreshness}><Ionicons name="time-outline" size={14} color={C.green} /><Text style={styles.locationFreshnessText}>GPS captured at {new Date(pointCapturedAt).toLocaleTimeString()}</Text>{pointAccuracy !== null ? <Text style={styles.locationFreshnessText}>Approx. ±{Math.round(pointAccuracy)} m</Text> : null}</View> : editingRequest && point ? <Text style={styles.fieldHintText}>The GPS coordinates saved with this request will be retained unless you capture a new position.</Text> : null}
+                      </>
+                    )}
+                    <Text style={styles.inputLabel}>{useManualLocation ? "ROAD NAME OR NEARBY LANDMARK · REQUIRED" : "LANDMARK OR ROAD NAME · OPTIONAL"}</Text>
+                    <TextInput value={landmark} onChangeText={setLandmark} placeholder="e.g. NH-48 near the next exit or a recognisable junction" placeholderTextColor="#71839C" style={styles.textInput} maxLength={120} returnKeyType="done" accessibilityLabel="Road name or nearby landmark" />
+                    <Text style={styles.fieldHintText}>{useManualLocation ? "This landmark is stored as text and is not verified GPS. Be as specific as you safely can." : "GPS coordinates are stored with your private request. They are only included in a manual share when you enable the exact-location option."}</Text>
+                  </StepCard>
+                ) : null}
 
-                <StepCard icon="shield-checkmark-outline" title="Sharing & Privacy Controls" subtitle="Choose what will be included if you manually share this request. All options start enabled.">
-                  <SharePrivacyCard value={shareOptions} onChange={setShareOptions} />
-                  <Text style={styles.privacyNote}>These choices only control the message you prepare for sharing. Saving a request does not send information to contacts or responders.</Text>
-                </StepCard>
+                {formStep === 3 ? (
+                  <StepCard icon="images-outline" title="Photos and videos" subtitle="Optional supporting evidence. Skip this page if you do not need attachments.">
+                    {editingRequest ? <HelpAttachmentPanel requestId={editingRequest.id} editable removedIds={removedAttachmentIds} onRemovedIdsChange={setRemovedAttachmentIds} /> : null}
+                    <HelpMediaPickerCard
+                      media={mediaAssets}
+                      onChange={items => { setMediaAssets(items); setMediaSkipped(false); }}
+                      onSkip={() => { setMediaAssets([]); setMediaSkipped(true); }}
+                      skipped={mediaSkipped}
+                      existingCount={Math.max(0, (editingRequest?.attachment_count ?? 0) - removedAttachmentIds.length)}
+                      maxItems={MAX_ATTACHMENTS}
+                    />
+                  </StepCard>
+                ) : null}
 
-                <StepCard icon="images-outline" title="Photos & Videos" subtitle="Optional supporting evidence. You can skip this step.">
-                  <HelpMediaPickerCard
-                    media={mediaAssets}
-                    onChange={items => { setMediaAssets(items); setMediaSkipped(false); }}
-                    onSkip={() => { setMediaAssets([]); setMediaSkipped(true); }}
-                    skipped={mediaSkipped}
-                    existingCount={editingRequest?.attachment_count ?? 0}
-                    maxItems={MAX_ATTACHMENTS}
-                  />
-                </StepCard>
+                {formStep === 4 ? (
+                  <StepCard icon="shield-checkmark-outline" title="Request summary and sharing privacy" subtitle="Check the details and explicitly choose what may appear in a message you share manually.">
+                    <View style={styles.reviewCard}>
+                      <View style={styles.reviewHeader}><Text style={styles.reviewHeading}>YOUR REQUEST</Text><Text style={styles.reviewSavedOnly}>PRIVATE RECORD</Text></View>
+                      <PreviewRow label="Assistance" value={HELP_CATEGORIES.find(item => item.id === selectedCategory)?.title ?? "Not selected"} />
+                      <PreviewRow label="Situation" value={description.trim() || (selectedDetails.length ? selectedDetails.join(", ") : "No additional description")} />
+                      <PreviewRow label="Location" value={useManualLocation ? `Manual · ${landmark.trim() || "Landmark required"}` : point ? "GPS coordinates captured" : "GPS location not captured"} />
+                      {landmark.trim() && !useManualLocation ? <PreviewRow label="Landmark" value={landmark.trim()} /> : null}
+                      <PreviewRow label="Attachments" value={`${Math.max(0, (editingRequest?.attachment_count ?? 0) - removedAttachmentIds.length) + mediaAssets.length} file(s)`} />
+                      {selectedDetails.length ? <PreviewRow label="Quick details" value={selectedDetails.join(", ")} /> : null}
+                    </View>
+                    <View style={styles.privacyExplanation}>
+                      <Ionicons name="lock-closed-outline" size={18} color={C.cyan} />
+                      <Text style={styles.privacyExplanationText}>Saving this request stores the details in your signed-in RoadNexus account. It does not notify contacts or responders. The switches below only control a message you choose to share yourself.</Text>
+                    </View>
+                    <SharePrivacyCard
+                      value={shareOptions}
+                      onChange={setShareOptions}
+                      unavailableKeys={useManualLocation ? ["includePreciseLocation"] : []}
+                    />
+                    <View style={styles.sharePreviewCard}>
+                      <Text style={styles.sharePreviewTitle}>INCLUDED IN YOUR MANUAL SHARE</Text>
+                      <Text style={styles.sharePreviewText}>{[
+                        useManualLocation ? "Exact GPS coordinates unavailable (manual location)" : shareOptions.includePreciseLocation ? "Exact GPS coordinates and map link" : "Exact GPS coordinates excluded",
+                        shareOptions.includeLandmark && landmark.trim() ? "Road name / landmark" : "Road name / landmark excluded",
+                        shareOptions.includeDescription ? "Situation description and quick details" : "Situation description excluded",
+                        shareOptions.includeVehicleDetails ? "Vehicle model, type and colour" : "Vehicle details excluded",
+                        shareOptions.includeRegistration ? "Vehicle registration" : "Vehicle registration excluded",
+                      ].join(" · ")}</Text>
+                      <Text style={styles.fieldHintText}>You still choose the recipient in your phone&apos;s share sheet. Nothing is sent automatically.</Text>
+                    </View>
+                  </StepCard>
+                ) : null}
 
                 {validationMessage ? <View style={styles.validationNotice} accessibilityRole="alert"><Ionicons name="alert-circle-outline" size={17} color={C.red} /><Text style={styles.validationText}>{validationMessage}</Text></View> : null}
-                <Pressable accessibilityRole="button" disabled={isSaving} onPress={() => void submitRequest()} style={({ pressed }) => [styles.submitButton, (pressed || isSaving) && styles.pressed, isSaving && styles.submitButtonDisabled]}>
-                  {isSaving ? <ActivityIndicator color={C.white} /> : <Ionicons name="hand-left-outline" size={20} color={C.white} />}
-                  <Text style={styles.submitButtonText}>{isSaving ? (editingRequest ? "Updating request…" : "Saving request…") : editingRequest ? "Save Changes" : "Submit Assistance Request"}</Text>
-                  {!isSaving ? <Ionicons name="arrow-forward" size={19} color={C.white} /> : null}
+                {formStep === 4 ? <Text style={styles.submitFootnote}>RoadNexus records this request only. It does not contact emergency services, notify trusted contacts or dispatch roadside assistance. For immediate danger in India, call 112.</Text> : null}
+              </ScrollView>
+
+              <View style={styles.wizardFooter}>
+                <Pressable accessibilityRole="button" disabled={isSaving} onPress={() => formStep === 0 ? closeRequestWizard() : (setValidationMessage(""), setFormStep(current => Math.max(0, current - 1)))} style={({ pressed }) => [styles.wizardBackButton, pressed && styles.pressed, isSaving && styles.disabled]}>
+                  <Ionicons name={formStep === 0 ? "close-outline" : "arrow-back"} size={17} color={C.textSecondary} />
+                  <Text style={styles.wizardBackText}>{formStep === 0 ? "Cancel" : "Back"}</Text>
                 </Pressable>
-                <Text style={styles.submitFootnote}>This records a private account request. It does not contact emergency services, notify trusted contacts or dispatch roadside assistance.</Text>
-              </>
-            )}
-          </View>
-        ) : null}
+                <Pressable accessibilityRole="button" disabled={isSaving || (editingRequest !== null && editingSecondsLeft <= 0)} onPress={() => formStep === 4 ? void submitRequest() : goToNextStep()} style={({ pressed }) => [styles.wizardNextButton, pressed && styles.pressed, (isSaving || (editingRequest !== null && editingSecondsLeft <= 0)) && styles.submitButtonDisabled]}>
+                  {isSaving ? <ActivityIndicator color={C.white} /> : <Text style={styles.wizardNextText}>{formStep === 4 ? (editingRequest ? "Save changes" : "Save help request") : "Continue"}</Text>}
+                  {!isSaving ? <Ionicons name={formStep === 4 ? "checkmark-circle-outline" : "arrow-forward"} size={18} color={C.white} /> : null}
+                </Pressable>
+              </View>
+            </KeyboardAvoidingView>
+          </SafeAreaView>
+        </Modal>
 
         {receipt && !showRequestForm ? (
           <View style={styles.savedToast}>
@@ -676,10 +888,10 @@ export default function HelpScreen() {
         </View>
 
         {historyError ? (
-          <Pressable accessibilityRole="button" onPress={refreshHistory} style={styles.historyStateCard}><Ionicons name="cloud-offline-outline" size={22} color={C.orange} /><View style={styles.historyStateCopy}><Text style={styles.historyStateTitle}>Couldn&apos;t load raised requests</Text><Text style={styles.historyStateText}>Tap to retry. Your Help screen remains available.</Text></View></Pressable>
+          <Pressable accessibilityRole="button" onPress={refreshHistory} style={styles.historyStateCard}><Ionicons name="cloud-offline-outline" size={22} color={C.orange} /><View style={styles.historyStateCopy}><Text style={styles.historyStateTitle}>Couldn&apos;t load raised requests</Text><Text style={styles.historyStateText}>{historyError} Tap to retry.</Text></View></Pressable>
         ) : !history ? (
           <View style={styles.historyStateCard}><ActivityIndicator color={C.cyan} /><Text style={styles.historyStateText}>Loading your raised requests…</Text></View>
-        ) : history.length === 0 ? (
+        ) : history.length === 0 && !historySearch.trim() && historyFilter === "all" ? (
           <View style={[styles.historyStateCard, styles.historyEmptyCard]}><View style={styles.historyEmptyIcon}><Ionicons name="file-tray-outline" size={23} color={C.textSecondary} /></View><Text style={[styles.historyStateTitle, styles.historyEmptyText]}>No raised help requests yet</Text><Text style={[styles.historyStateText, styles.historyEmptyText]}>Requests you submit will appear here with a reference ID.</Text></View>
         ) : (
           <View style={styles.historyContainer}>
@@ -689,13 +901,32 @@ export default function HelpScreen() {
             </View>
             {filteredHistory.length ? (
               <View style={styles.historyList}>{filteredHistory.map(item => (
-                <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`View help request ${item.title}, reference ${item.reference_id}`} onPress={() => { setShareOptions(item.share_options ?? { ...ALL_SHARING_ON }); setSelectedHistoryItem(item); }} style={({ pressed }) => [styles.historyItem, pressed && styles.pressed]}>
+                <Pressable key={item.id} accessibilityRole="button" accessibilityLabel={`View help request ${item.title}, reference ${item.reference_id}`} onPress={() => {
+                  const hasGps = typeof item.latitude === "number" && Number.isFinite(item.latitude) &&
+                    typeof item.longitude === "number" && Number.isFinite(item.longitude);
+                  setShareOptions({
+                    ...(item.share_options ?? DEFAULT_SHARING_OPTIONS),
+                    includePreciseLocation: hasGps && Boolean(item.share_options?.includePreciseLocation),
+                  });
+                  setSelectedHistoryItem(item);
+                }} style={({ pressed }) => [styles.historyItem, pressed && styles.pressed]}>
                   <View style={styles.historyItemIcon}><Ionicons name="hand-left-outline" size={18} color={C.cyan} /></View>
                   <View style={styles.historyItemCopy}><View style={styles.historyItemTitleRow}><Text style={styles.historyItemTitle} numberOfLines={1}>{item.title}</Text><Text style={styles.historyReference}>{item.reference_id}</Text></View><Text style={styles.historyItemDescription} numberOfLines={2}>{item.description || "No additional details provided."}</Text><Text style={styles.historyItemDate}>{formatTimestamp(item.created)} · {item.attachment_count} attachment(s)</Text></View>
-                  {item.can_edit ? <View style={styles.editAvailableBadge}><Text style={styles.editAvailableText}>EDIT</Text></View> : <View style={styles.savedBadge}><View style={styles.savedDot} /><Text style={styles.savedBadgeText}>SAVED</Text></View>}
+                  {item.can_edit ? <View style={styles.editAvailableBadge}><Text style={styles.editAvailableText}>EDIT</Text></View> : <View style={styles.savedBadge}><View style={styles.savedDot} /><Text style={styles.savedBadgeText}>ACCOUNT ONLY</Text></View>}
                   <Ionicons name="chevron-forward" size={16} color={C.textSecondary} />
                 </Pressable>
-              ))}<Text style={styles.historyFootnote}>Showing {filteredHistory.length} of up to 20 recent account requests. Newly raised requests can be edited for one minute after saving.</Text></View>
+              ))}
+                <View style={styles.historyPagination}>
+                  <Text style={styles.historyFootnote}>Showing {filteredHistory.length} of {historyTotal} matching request(s). Search includes older saved requests.</Text>
+                  {historyHasMore ? (
+                    <Pressable accessibilityRole="button" disabled={historyLoadingMore} onPress={() => void loadHistory(filteredHistory.length, true)} style={({ pressed }) => [styles.loadMoreButton, pressed && styles.pressed, historyLoadingMore && styles.disabled]}>
+                      {historyLoadingMore ? <ActivityIndicator color={C.cyan} size="small" /> : <Ionicons name="chevron-down" size={16} color={C.cyan} />}
+                      <Text style={styles.loadMoreText}>{historyLoadingMore ? "Loading…" : "Load more requests"}</Text>
+                    </Pressable>
+                  ) : null}
+                  {historyMoreError ? <Pressable accessibilityRole="button" onPress={() => void loadHistory(filteredHistory.length, true)}><Text style={styles.historyMoreError}>{historyMoreError} Tap to retry.</Text></Pressable> : null}
+                </View>
+              </View>
             ) : (
               <View style={[styles.historyStateCard, styles.historyEmptyCard]}><View style={styles.historyEmptyIcon}><Ionicons name="search-outline" size={22} color={C.textSecondary} /></View><Text style={[styles.historyStateTitle, styles.historyEmptyText]}>No matching requests</Text><Text style={[styles.historyStateText, styles.historyEmptyText]}>Try another search term or category filter.</Text></View>
             )}
@@ -704,12 +935,22 @@ export default function HelpScreen() {
 
         <HelpRequestDetailModal
           request={selectedHistoryItem}
-          onClose={() => { setSelectedHistoryItem(null); setShareOptions({ ...ALL_SHARING_ON }); }}
+          onClose={() => { setSelectedHistoryItem(null); setShareOptions({ ...DEFAULT_SHARING_OPTIONS }); }}
           onEdit={beginEditRequest}
           sosMessage={preferences?.sosMessage}
           shareOptions={shareOptions}
           onShareOptionsChange={setShareOptions}
           profile={profile}
+          onAttachmentCountChange={count => {
+            const requestId = selectedHistoryItem?.id;
+            if (requestId === undefined) return;
+            setSelectedHistoryItem(current => current?.id === requestId
+              ? { ...current, attachment_count: count }
+              : current);
+            setHistory(current => current?.map(item => item.id === requestId
+              ? { ...item, attachment_count: count }
+              : item));
+          }}
         />
         <View style={styles.footer} />
       </ScrollView>
@@ -723,6 +964,52 @@ function PreviewRow({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: C.background },
+  wizardScreen: { flex: 1, backgroundColor: C.background },
+  wizardKeyboard: { flex: 1, backgroundColor: C.background },
+  wizardTopBar: { flexDirection: "row", alignItems: "center", gap: 11, paddingHorizontal: 18, paddingTop: 8, paddingBottom: 13 },
+  wizardClose: { width: 40, height: 40, borderRadius: 13, backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, alignItems: "center", justifyContent: "center" },
+  wizardBrand: { flex: 1, gap: 3 },
+  wizardEyebrow: { color: C.cyan, fontSize: 8, fontWeight: "900", letterSpacing: 1.3 },
+  wizardBrandTitle: { color: C.white, fontSize: 16, fontWeight: "900" },
+  wizardTimer: { color: C.orange, fontSize: 11, fontWeight: "900", backgroundColor: C.surface, borderRadius: 9, paddingHorizontal: 9, paddingVertical: 7 },
+  wizardTopSpacer: { width: 40 },
+  wizardEmergencyButton: { minHeight: 38, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5, paddingHorizontal: 11, borderRadius: 11, borderWidth: 1, borderColor: "#78404A", backgroundColor: "#3B202B" },
+  wizardEmergencyText: { color: "#FFD5DB", fontSize: 11, fontWeight: "900" },
+  wizardProgressBlock: { paddingHorizontal: 20, paddingVertical: 8, backgroundColor: C.surface, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.border, gap: 9 },
+  wizardProgressRow: { flexDirection: "row", gap: 6 },
+  wizardProgressTrack: { flex: 1, height: 4, borderRadius: 3, backgroundColor: "#34445D" },
+  wizardProgressActive: { backgroundColor: C.cyan },
+  wizardProgressCopy: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  wizardStepCount: { color: C.cyan, fontSize: 9, fontWeight: "900", letterSpacing: 1 },
+  wizardStepName: { color: C.textSecondary, fontSize: 10, fontWeight: "800" },
+  wizardIntro: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 14, gap: 6 },
+  wizardPageTitle: { color: C.white, fontSize: 23, lineHeight: 29, fontWeight: "900" },
+  wizardPageSubtitle: { color: C.textSecondary, fontSize: 11, lineHeight: 17 },
+  wizardScroll: { flex: 1, minHeight: 0 },
+  wizardScrollContent: { paddingHorizontal: 18, paddingBottom: 18, gap: 13 },
+  wizardFooter: { flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 18, paddingTop: 11, paddingBottom: 8, borderTopWidth: 1, borderTopColor: C.border, backgroundColor: C.background },
+  wizardBackButton: { minHeight: 51, minWidth: 100, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, paddingHorizontal: 13, borderRadius: 13, borderWidth: 1, borderColor: C.border, backgroundColor: C.surface },
+  wizardBackText: { color: C.textSecondary, fontSize: 12, fontWeight: "800" },
+  wizardNextButton: { minHeight: 51, flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 9, paddingHorizontal: 15, borderRadius: 13, backgroundColor: C.primary },
+  wizardNextText: { color: C.white, fontSize: 13, fontWeight: "900" },
+  selectedCategoryNote: { flexDirection: "row", alignItems: "center", gap: 7, backgroundColor: "#10382E", borderRadius: 10, padding: 10 },
+  selectedCategoryText: { color: C.green, fontSize: 10, fontWeight: "800" },
+  locationModeRow: { flexDirection: "row", gap: 8 },
+  locationModeOption: { flex: 1, minHeight: 46, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, borderWidth: 1, borderColor: C.border, borderRadius: 11, backgroundColor: C.background, paddingHorizontal: 8 },
+  locationModeSelected: { borderColor: C.cyan, backgroundColor: "#10283D" },
+  locationModeText: { color: C.textSecondary, fontSize: 10, fontWeight: "800" },
+  locationModeTextSelected: { color: C.cyan },
+  manualLocationNotice: { flexDirection: "row", alignItems: "flex-start", gap: 9, borderWidth: 1, borderColor: "#1B5367", backgroundColor: "#102B3D", borderRadius: 12, padding: 12 },
+  manualLocationNoticeText: { flex: 1, color: "#C2D6E4", fontSize: 10, lineHeight: 16 },
+  reviewCard: { backgroundColor: C.background, borderWidth: 1, borderColor: C.border, borderRadius: 13, padding: 12, gap: 2 },
+  reviewHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingBottom: 8, marginBottom: 4, borderBottomWidth: 1, borderBottomColor: C.border },
+  reviewHeading: { color: C.cyan, fontSize: 9, fontWeight: "900", letterSpacing: 0.9 },
+  reviewSavedOnly: { color: C.green, fontSize: 8, fontWeight: "900", letterSpacing: 0.4 },
+  privacyExplanation: { flexDirection: "row", alignItems: "flex-start", gap: 9, borderRadius: 12, padding: 11, backgroundColor: "#102B3D" },
+  privacyExplanationText: { flex: 1, color: "#C2D6E4", fontSize: 10, lineHeight: 16 },
+  sharePreviewCard: { borderWidth: 1, borderColor: C.border, backgroundColor: C.background, borderRadius: 12, padding: 12, gap: 6 },
+  sharePreviewTitle: { color: C.cyan, fontSize: 9, fontWeight: "900", letterSpacing: 0.8 },
+  sharePreviewText: { color: C.white, fontSize: 10, lineHeight: 16 },
   scrollContent: { paddingHorizontal: 20, paddingTop: 22, paddingBottom: 38 },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
   headerIcon: { width: 54, height: 54, borderRadius: 17, backgroundColor: C.primary, alignItems: "center", justifyContent: "center" },
@@ -889,6 +1176,10 @@ const styles = StyleSheet.create({
   editAvailableBadge: { paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8, backgroundColor: "#123B32" },
   editAvailableText: { color: C.green, fontSize: 8, fontWeight: "900" },
   historyFootnote: { color: C.textSecondary, fontSize: 9, lineHeight: 14, paddingVertical: 11 },
+  historyPagination: { alignItems: "center", gap: 7, paddingBottom: 10 },
+  loadMoreButton: { minHeight: 39, minWidth: 165, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 7, paddingHorizontal: 14, borderRadius: 11, borderWidth: 1, borderColor: "#1B5367", backgroundColor: "#0E2C40" },
+  loadMoreText: { color: C.cyan, fontSize: 10, fontWeight: "900" },
+  historyMoreError: { color: "#FBBF74", fontSize: 10, textAlign: "center" },
   inlineError: { color: "#FCA5A5", fontSize: 10, lineHeight: 15, marginTop: 8, textAlign: "center" },
   contactCallButtonPressed: { opacity: 0.8 },
   pressed: { opacity: 0.78 },

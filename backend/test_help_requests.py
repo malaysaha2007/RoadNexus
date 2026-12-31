@@ -6,7 +6,7 @@ from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from help_requests import HelpPayload, _history_row, _phone_suffix, TITLE_CATEGORIES, create_legacy
+from help_requests import HelpPayload, _history_row, _history_filter_clause, _phone_suffix, _stored_description, TITLE_CATEGORIES, create_legacy
 
 
 class HelpRequestUtilityTests(unittest.TestCase):
@@ -18,7 +18,7 @@ class HelpRequestUtilityTests(unittest.TestCase):
         self.assertEqual(_phone_suffix({"profile": "{}"}), "0000")
 
     def test_history_row_exposes_server_calculated_edit_window(self):
-        created = (datetime.now(timezone.utc) - timedelta(seconds=20)).isoformat()
+        created = (datetime.now(timezone.utc) - timedelta(minutes=4, seconds=20)).isoformat()
         row = {
             "id": 12,
             "title": "Fuel Emergency",
@@ -34,8 +34,8 @@ class HelpRequestUtilityTests(unittest.TestCase):
         self.assertGreater(result["edit_seconds_remaining"], 0)
         self.assertEqual(result["category_code"], "fuel")
 
-    def test_history_row_locks_requests_older_than_one_minute(self):
-        created = (datetime.now(timezone.utc) - timedelta(seconds=75)).isoformat()
+    def test_history_row_locks_requests_older_than_five_minutes(self):
+        created = (datetime.now(timezone.utc) - timedelta(minutes=5, seconds=15)).isoformat()
         row = {
             "id": 13,
             "title": "Roadside assistance",
@@ -54,9 +54,60 @@ class HelpRequestUtilityTests(unittest.TestCase):
     def test_legacy_personal_safety_title_maps_to_category(self):
         self.assertEqual(TITLE_CATEGORIES["personal safety"], "personal_safety")
 
-    def test_all_sharing_options_default_to_enabled_for_each_request(self):
+    def test_history_filter_searches_all_categories_by_default(self):
+        clause, parameters = _history_filter_clause("all", "NH-48")
+        self.assertIn("a.owner=%s", clause)
+        self.assertIn("a.kind='Help'", clause)
+        self.assertIn("position(%s in lower(concat_ws", clause)
+        self.assertEqual(parameters, ["nh-48"])
+
+    def test_history_filter_maps_roadside_to_fuel_and_breakdown(self):
+        clause, parameters = _history_filter_clause("roadside", "fuel")
+        self.assertIn("a.title IN (%s,%s)", clause)
+        self.assertEqual(parameters, ["Roadside assistance", "Fuel Emergency", "fuel"])
+
+    def test_history_filter_treats_like_wildcards_as_literal_search_text(self):
+        clause, parameters = _history_filter_clause("all", "  50%_off  ")
+        self.assertIn("position(%s in", clause)
+        self.assertEqual(parameters, ["50%_off"])
+
+    def test_history_filter_rejects_unknown_categories(self):
+        from fastapi import HTTPException
+        with self.assertRaises(HTTPException) as caught:
+            _history_filter_clause("unexpected", "test")
+        self.assertEqual(caught.exception.status_code, 422)
+
+    def test_all_optional_sharing_options_default_to_disabled(self):
         payload = HelpPayload(category="fuel", location={"latitude": 26.5, "longitude": 74.6})
-        self.assertTrue(all(payload.share_options.model_dump().values()))
+        self.assertFalse(any(payload.share_options.model_dump().values()))
+
+    def test_manual_location_is_accepted_without_gps_coordinates(self):
+        payload = HelpPayload(category="fuel", manual_location="NH-48 near the next exit")
+        self.assertIsNone(payload.location)
+        self.assertEqual(payload.manual_location, "NH-48 near the next exit")
+
+    def test_manual_location_is_required_when_gps_is_unavailable(self):
+        from pydantic import ValidationError
+        with self.assertRaises(ValidationError):
+            HelpPayload(category="fuel")
+
+    def test_manual_location_is_saved_in_the_description(self):
+        payload = HelpPayload(category="fuel", manual_location="NH-48 near the next exit")
+        self.assertEqual(
+            _stored_description(payload),
+            "Landmark · NH-48 near the next exit",
+        )
+
+    def test_manual_location_replaces_an_existing_landmark_line(self):
+        payload = HelpPayload(
+            category="fuel",
+            manual_location="Near the next exit",
+            description="Fuel exhausted\nLandmark · Old location",
+        )
+        self.assertEqual(
+            _stored_description(payload),
+            "Fuel exhausted\nLandmark · Near the next exit",
+        )
 
     def test_legacy_help_writer_creates_phone_suffix_plus_utc_time_reference(self):
         class Result:
@@ -81,7 +132,7 @@ class HelpRequestUtilityTests(unittest.TestCase):
         result = create_legacy(body, {"id": "device-1", "profile": json.dumps({"phone": "9876543227"})}, db)
         self.assertRegex(result["reference_id"], r"^3227\d{6}$")
         self.assertEqual(result["attachment_count"], 0)
-        self.assertTrue(all(result["share_options"].values()))
+        self.assertFalse(any(result["share_options"].values()))
 
 
 if __name__ == "__main__":

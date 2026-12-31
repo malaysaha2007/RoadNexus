@@ -4,7 +4,15 @@ import { COLORS as C } from "@/constants/colors";
 import type { HelpShareOptions } from "@/services/helpSharing";
 
 type ShareKey = keyof HelpShareOptions;
-type Props = { value: HelpShareOptions; onChange: (value: HelpShareOptions) => void; compact?: boolean; savedRecord?: boolean };
+type Props = {
+  value: HelpShareOptions;
+  onChange: (value: HelpShareOptions) => void;
+  compact?: boolean;
+  savedRecord?: boolean;
+  unavailableKeys?: ShareKey[];
+  disabled?: boolean;
+  disabledMessage?: string;
+};
 
 const OPTIONS: { key: ShareKey; title: string; description: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { key: "includePreciseLocation", title: "Exact GPS coordinates and map link", description: "Shares your precise latitude, longitude and a clickable map URL.", icon: "navigate-outline" },
@@ -14,32 +22,37 @@ const OPTIONS: { key: ShareKey; title: string; description: string; icon: keyof 
   { key: "includeRegistration", title: "Vehicle registration number", description: "Shares your saved registration number.", icon: "card-outline" },
 ];
 
-export default function SharePrivacyCard({ value, onChange, compact = false, savedRecord = false }: Props) {
+export default function SharePrivacyCard({ value, onChange, compact = false, savedRecord = false, unavailableKeys = [], disabled = false, disabledMessage }: Props) {
   return (
     <View style={[styles.card, compact && styles.cardCompact]}>
       <View style={styles.headingRow}>
         <View style={styles.headingIcon}><Ionicons name="shield-checkmark-outline" size={17} color={C.cyan} /></View>
         <View style={styles.headingCopy}>
           <Text style={styles.heading}>Sharing privacy controls</Text>
-          <Text style={styles.headingSubtitle}>{savedRecord ? "Saved preferences for this request. Changes here apply only to this share." : "All options start enabled. Choose exactly what to include when you manually share this request."}</Text>
+          <Text style={styles.headingSubtitle}>{disabled ? (disabledMessage || "The editing window has closed. These sharing preferences are now read-only.") : savedRecord ? "These choices apply only to the message you prepare now. They do not change the saved request." : "Everything starts off. Turn on only the details you want to include when you manually share this request."}</Text>
         </View>
+        {disabled ? <View style={styles.lockedBadge}><Ionicons name="lock-closed" size={10} color={C.textSecondary} /><Text style={styles.lockedBadgeText}>LOCKED</Text></View> : null}
       </View>
       {OPTIONS.map((option, index) => {
-        const enabled = value[option.key];
+        const unavailable = unavailableKeys.includes(option.key);
+        const enabled = !unavailable && value[option.key];
+        const locked = disabled || unavailable;
         return (
-          <Pressable key={option.key} accessibilityRole="button" accessibilityLabel={option.title} accessibilityHint={option.description}
-            accessibilityState={{ checked: enabled }} onPress={() => onChange({ ...value, [option.key]: !enabled })}
-            style={({ pressed }) => [styles.optionRow, index === 0 && styles.firstOption, pressed && styles.pressed]}>
+          <Pressable key={option.key} disabled={locked} accessibilityRole="button" accessibilityLabel={option.title}
+            accessibilityHint={disabled ? "The editing window has closed. These preferences are read-only." : unavailable ? "Unavailable because this request has no GPS coordinates." : option.description}
+            accessibilityState={{ checked: enabled, disabled: locked }}
+            onPress={() => onChange({ ...value, [option.key]: !value[option.key] })}
+            style={({ pressed }) => [styles.optionRow, index === 0 && styles.firstOption, unavailable && styles.optionUnavailable, disabled && styles.optionLocked, pressed && styles.pressed]}>
             <View style={styles.optionIcon}><Ionicons name={option.icon} size={17} color={enabled ? C.cyan : C.textSecondary} /></View>
             <View style={styles.optionCopy}>
               <Text style={styles.optionTitle}>{option.title}</Text>
-              {!compact ? <Text style={styles.optionDescription}>{option.description}</Text> : null}
+              {!compact ? <Text style={styles.optionDescription}>{unavailable ? "Not available because this request has no GPS coordinates." : option.description}</Text> : null}
             </View>
             <View style={[styles.switchTrack, enabled && styles.switchTrackOn]}><View style={[styles.switchThumb, enabled && styles.switchThumbOn]} /></View>
           </Pressable>
         );
       })}
-      <View style={styles.footer}><Ionicons name="lock-closed-outline" size={14} color={C.textSecondary} /><Text style={styles.footerText}>Nothing is sent automatically. You choose the recipient in your phone&apos;s share sheet.</Text></View>
+      <View style={styles.footer}><Ionicons name="lock-closed-outline" size={14} color={C.textSecondary} /><Text style={styles.footerText}>{disabled ? "Your current selections are read-only. You can still share this request using the choices shown above." : "Nothing is sent automatically. You choose the recipient in your phone&apos;s share sheet."}</Text></View>
     </View>
   );
 }
@@ -52,8 +65,12 @@ const styles = StyleSheet.create({
   headingCopy: { flex: 1, gap: 3 },
   heading: { color: C.white, fontSize: 12, fontWeight: "900" },
   headingSubtitle: { color: C.textSecondary, fontSize: 9, lineHeight: 14 },
+  lockedBadge: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 7, paddingVertical: 5, borderRadius: 8, backgroundColor: C.surfaceLight },
+  lockedBadgeText: { color: C.textSecondary, fontSize: 8, fontWeight: "900", letterSpacing: 0.4 },
   optionRow: { minHeight: 54, flexDirection: "row", alignItems: "center", gap: 9, borderTopWidth: 1, borderTopColor: C.border, paddingVertical: 9 },
   firstOption: { borderTopWidth: 0 },
+  optionUnavailable: { opacity: 0.58 },
+  optionLocked: { opacity: 0.48 },
   optionIcon: { width: 30, height: 30, borderRadius: 9, backgroundColor: C.surfaceLight, alignItems: "center", justifyContent: "center" },
   optionCopy: { flex: 1, gap: 3 },
   optionTitle: { color: C.white, fontSize: 10, fontWeight: "800" },

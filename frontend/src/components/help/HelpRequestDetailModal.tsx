@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { COLORS as C } from "@/constants/colors";
 import SharePrivacyCard from "@/components/help/SharePrivacyCard";
+import HelpAttachmentPanel from "@/components/help/HelpAttachmentPanel";
 import { buildHelpShareMessage, type HelpShareOptions } from "@/services/helpSharing";
 import type { StoredProfile } from "@/types/profile";
 import type { HelpCategoryId } from "@/types/help";
@@ -15,8 +16,8 @@ type HelpHistoryItem = {
   category_code: HelpCategoryId;
   description: string;
   created: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   editable_until: string;
   edit_seconds_remaining: number;
   can_edit: boolean;
@@ -31,6 +32,7 @@ type Props = {
   shareOptions: HelpShareOptions;
   onShareOptionsChange: (value: HelpShareOptions) => void;
   profile?: StoredProfile | null;
+  onAttachmentCountChange?: (count: number) => void;
 };
 
 function formatDate(value: string) {
@@ -46,7 +48,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
   return <View style={styles.detailRow}><Text style={styles.detailLabel}>{label}</Text><Text selectable style={styles.detailValue}>{value}</Text></View>;
 }
 
-export default function HelpRequestDetailModal({ request, onClose, onEdit, sosMessage, shareOptions, onShareOptionsChange, profile }: Props) {
+export default function HelpRequestDetailModal({ request, onClose, onEdit, sosMessage, shareOptions, onShareOptionsChange, profile, onAttachmentCountChange }: Props) {
   const [now, setNow] = useState(0);
   const [copiedReference, setCopiedReference] = useState("");
   const [actionError, setActionError] = useState("");
@@ -68,7 +70,13 @@ export default function HelpRequestDetailModal({ request, onClose, onEdit, sosMe
   const flags = flagsLine?.replace(/^\s*situation details\s*·\s*/i, "").trim();
   const description = lines.filter(line => !/^\s*(landmark|situation details)\s*·/i.test(line.trim())).join("\n").trim();
   const timestamp = formatDate(request.created);
-  const hasCoordinates = Number.isFinite(request.latitude) && Number.isFinite(request.longitude);
+  const latitude = typeof request.latitude === "number" && Number.isFinite(request.latitude)
+    ? request.latitude
+    : null;
+  const longitude = typeof request.longitude === "number" && Number.isFinite(request.longitude)
+    ? request.longitude
+    : null;
+  const hasCoordinates = latitude !== null && longitude !== null;
   const editSeconds = now > 0 ? Math.max(0, Math.ceil((new Date(request.editable_until).getTime() - now) / 1000)) : request.edit_seconds_remaining;
   const canEdit = request.can_edit && editSeconds > 0;
 
@@ -84,10 +92,10 @@ export default function HelpRequestDetailModal({ request, onClose, onEdit, sosMe
   };
 
   const openMap = async () => {
-    if (!hasCoordinates) return;
+    if (latitude === null || longitude === null) return;
     setActionError("");
     try {
-      await Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${request.latitude},${request.longitude}`);
+      await Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`);
     } catch {
       setActionError("Could not open a map on this device.");
     }
@@ -101,8 +109,8 @@ export default function HelpRequestDetailModal({ request, onClose, onEdit, sosMe
       category: request.title,
       description: request.description,
       landmark,
-      latitude: shareOptions.includePreciseLocation && hasCoordinates ? request.latitude : null,
-      longitude: shareOptions.includePreciseLocation && hasCoordinates ? request.longitude : null,
+      latitude: shareOptions.includePreciseLocation && hasCoordinates ? latitude : null,
+      longitude: shareOptions.includePreciseLocation && hasCoordinates ? longitude : null,
       savedAt: request.created,
       profile,
       options: shareOptions,
@@ -132,7 +140,7 @@ export default function HelpRequestDetailModal({ request, onClose, onEdit, sosMe
             <View style={styles.savedBanner}>
               <View style={styles.savedIcon}><Ionicons name="checkmark-circle" size={19} color={C.cyan} /></View>
               <View style={styles.savedCopy}><Text style={styles.savedTitle}>Saved to your account</Text><Text style={styles.savedSubtitle}>This is a private request record.</Text></View>
-              <View style={styles.savedBadge}><View style={styles.savedDot} /><Text style={styles.savedBadgeText}>SAVED</Text></View>
+              <View style={styles.savedBadge}><View style={styles.savedDot} /><Text style={styles.savedBadgeText}>ACCOUNT ONLY</Text></View>
             </View>
 
             <View style={styles.section}>
@@ -145,14 +153,15 @@ export default function HelpRequestDetailModal({ request, onClose, onEdit, sosMe
               <DetailRow label="Request time" value={timestamp.time} />
               <DetailRow label="Attachments" value={`${request.attachment_count} of 5`} />
             </View>
+            {request.attachment_count > 0 ? <HelpAttachmentPanel requestId={request.id} onAttachmentCountChange={onAttachmentCountChange} /> : null}
 
             {description ? <View style={styles.section}><Text style={styles.sectionLabel}>SITUATION DESCRIPTION</Text><Text selectable style={styles.description}>{description}</Text></View> : null}
             {flags ? <View style={styles.section}><Text style={styles.sectionLabel}>SITUATION DETAILS</Text><Text selectable style={styles.description}>{flags}</Text></View> : null}
             {landmark ? <View style={styles.section}><Text style={styles.sectionLabel}>LANDMARK OR ROAD</Text><View style={styles.locationValue}><Ionicons name="location-outline" size={18} color={C.cyan} /><Text selectable style={styles.locationText}>{landmark}</Text></View></View> : null}
 
             <View style={styles.section}>
-              <Text style={styles.sectionLabel}>GPS COORDINATES</Text>
-              {hasCoordinates ? <View style={styles.coordinatesCard}><View style={styles.coordinateRow}><Text style={styles.coordinateLabel}>Latitude</Text><Text selectable style={styles.coordinateValue}>{request.latitude.toFixed(6)}</Text></View><View style={styles.coordinateDivider} /><View style={styles.coordinateRow}><Text style={styles.coordinateLabel}>Longitude</Text><Text selectable style={styles.coordinateValue}>{request.longitude.toFixed(6)}</Text></View></View> : <Text style={styles.mutedText}>Coordinates were not included in this record.</Text>}
+              <Text style={styles.sectionLabel}>{hasCoordinates ? "GPS COORDINATES" : "LOCATION REFERENCE"}</Text>
+              {hasCoordinates ? <View style={styles.coordinatesCard}><View style={styles.coordinateRow}><Text style={styles.coordinateLabel}>Latitude</Text><Text selectable style={styles.coordinateValue}>{latitude.toFixed(6)}</Text></View><View style={styles.coordinateDivider} /><View style={styles.coordinateRow}><Text style={styles.coordinateLabel}>Longitude</Text><Text selectable style={styles.coordinateValue}>{longitude.toFixed(6)}</Text></View></View> : <Text style={styles.mutedText}>No GPS coordinates were saved. Use the landmark above as the location reference.</Text>}
             </View>
 
             {canEdit ? (
@@ -161,10 +170,18 @@ export default function HelpRequestDetailModal({ request, onClose, onEdit, sosMe
                 <Pressable accessibilityRole="button" onPress={() => onEdit(request)} style={({ pressed }) => [styles.editButton, pressed && styles.pressed]}><Ionicons name="create-outline" size={16} color={C.white} /><Text style={styles.editButtonText}>Edit request</Text></Pressable>
               </View>
             ) : (
-              <View style={styles.lockedCard}><Ionicons name="lock-closed-outline" size={17} color={C.textSecondary} /><Text style={styles.lockedText}>The one-minute editing window has closed. This request can no longer be modified.</Text></View>
+              <View style={styles.lockedCard}><Ionicons name="lock-closed-outline" size={17} color={C.textSecondary} /><Text style={styles.lockedText}>The five-minute editing window has closed. This request can no longer be modified.</Text></View>
             )}
 
-            <SharePrivacyCard value={shareOptions} onChange={onShareOptionsChange} compact savedRecord />
+            <SharePrivacyCard
+              value={shareOptions}
+              onChange={onShareOptionsChange}
+              compact
+              savedRecord
+              unavailableKeys={hasCoordinates ? [] : ["includePreciseLocation"]}
+              disabled={!canEdit}
+              disabledMessage="The five-minute editing window has closed. Sharing preferences are now locked for this request."
+            />
             <View style={styles.actionRow}>
               {hasCoordinates ? <Pressable accessibilityRole="button" onPress={() => void openMap()} style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}><Ionicons name="map-outline" size={17} color={C.cyan} /><Text style={styles.actionButtonText}>Open location</Text></Pressable> : null}
               <Pressable accessibilityRole="button" onPress={() => void shareDetails()} style={({ pressed }) => [styles.actionButton, pressed && styles.pressed]}><Ionicons name="share-social-outline" size={17} color={C.cyan} /><Text style={styles.actionButtonText}>Share details</Text></Pressable>
