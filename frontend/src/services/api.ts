@@ -154,7 +154,10 @@ async function request<T>(path: string, method: string, token?: string, data?: u
         if (token && current && session === current && current.token === token) await closeSession();
         throw new SessionExpired("Sign in again.");
       }
-      if (path.startsWith("/reports")) {
+      if (path.startsWith("/help/requests")) {
+        const problem = await response.json().catch(() => null);
+        throw new Error(typeof problem?.detail === "string" ? problem.detail : "Could not save this Help request. Check the details and try again.");
+      }      if (path.startsWith("/reports")) {
         const problem = await response.json().catch(() => null);
         throw new Error(typeof problem?.detail === "string" ? problem.detail : "Could not process report. Check the photo and location.");
       }

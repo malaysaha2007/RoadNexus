@@ -15,7 +15,7 @@ export type HelpShareProfile = {
 
 export type HelpSharePayload = {
   sosMessage?: string;
-  referenceId?: number;
+  referenceId?: string | number;
   category: string;
   description?: string;
   landmark?: string;
@@ -59,7 +59,7 @@ export function buildHelpShareMessage(payload: HelpSharePayload) {
   const lines = [
     payload.sosMessage?.trim() || "I need assistance. Please contact me.",
     "",
-    `RoadNexus assistance${payload.referenceId ? ` · Reference #${payload.referenceId}` : ""}`,
+    `RoadNexus assistance${payload.referenceId ? ` · Reference ${payload.referenceId}` : ""}`,
     `Category: ${payload.category}`,
   ];
 
@@ -67,10 +67,7 @@ export function buildHelpShareMessage(payload: HelpSharePayload) {
     if (details.narrative) lines.push(`Situation: ${details.narrative}`);
     if (details.situationDetails) lines.push(`Situation details: ${details.situationDetails}`);
   }
-
-  if (options.includeLandmark && landmark) {
-    lines.push(`Landmark / road: ${landmark}`);
-  }
+  if (options.includeLandmark && landmark) lines.push(`Landmark / road: ${landmark}`);
 
   if (options.includePreciseLocation) {
     if (hasCoordinates) {
@@ -91,7 +88,6 @@ export function buildHelpShareMessage(payload: HelpSharePayload) {
       .map(value => value?.trim()).filter(Boolean);
     if (vehicle.length) lines.push(`Vehicle details: ${vehicle.join(" · ")}`);
   }
-
   if (options.includeRegistration && profile?.vehicleNumber?.trim()) {
     lines.push(`Vehicle registration: ${profile.vehicleNumber.trim()}`);
   }
@@ -104,12 +100,10 @@ export function buildHelpShareMessage(payload: HelpSharePayload) {
 
   const savedAt = validDateLabel(payload.savedAt);
   if (savedAt) lines.push(`Request recorded at: ${savedAt}`);
-
   lines.push(
     "",
     "This message was prepared and shared manually by the user. RoadNexus has not notified responders or dispatched assistance.",
     "For immediate danger in India, call 112.",
   );
-
   return lines.filter(Boolean).join("\n");
 }
